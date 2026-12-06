@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadow Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and focused
+   IDEA a language-lab booth: the video is the monitor, one sentence at a time on the desk
+   PICTURE the YouTube player large, the current sentence (or the blank to fill) right under it
+   COLOUR orange #ff5a1f for listen/now, cobalt for actions, red for recording, green correct
+   TYPE Archivo 800 display + Inter text
+   LAYOUT laptop: video + practice desk left, transcript right; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#16120f,#f3eee9);--mut:light-dark(#6b625b,#a79e96);--or:#ff5a1f;--orInk:#1a0d06;--pan:light-dark(#f6f3f0,#1d1b1a);--ln:light-dark(#e4ddd6,#36322f);--co:light-dark(#2340ff,#8a98ff);--ok:light-dark(#0f8a4f,#4bd08a);--bad:light-dark(#d3301f,#ff7a6b);--warn:light-dark(#a15c00,#ffb547)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-block:16px}
+h1{font-size:28px;font-weight:800;margin-right:8px}
+h1 i{font-style:normal;color:var(--or)}
+.top form{display:flex;gap:8px;flex:1 1 420px}
+.top input{flex:1;min-height:44px;font:16px Inter,sans-serif;padding:0 14px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,.seg:focus-visible,.card:focus-visible{outline:3px solid var(--co);outline-offset:1px}
+.btn.pri{background:var(--co);border-color:var(--co);color:#fff}
+.btn.hot{background:var(--or);border-color:var(--or);color:var(--orInk)}
+.btn.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.4;cursor:default}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding-bottom:16px}
+.card{border:1px solid var(--ln);border-radius:12px;padding:10px 12px;background:var(--pan);cursor:pointer;text-align:left;font:inherit;color:inherit}
+.card:hover{border-color:var(--ink)}
+.card b{display:block;font-size:15px;line-height:1.35}
+.card span{font-size:13px;color:var(--mut)}
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start;padding-bottom:40px}
+.screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.screen>div,.screen iframe{position:absolute;inset:0;width:100%;height:100%}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:#f3eee9;text-align:center;padding:24px;background:repeating-linear-gradient(135deg,#1b1714 0 18px,#201b18 18px 36px)}
+.cover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#f3eee9;background:radial-gradient(circle at 50% 45%,#2a221d,#0f0c0a);cursor:pointer;border:0;font:inherit;padding:16px}
+.cover b{font:800 20px Archivo,sans-serif;display:block;margin-bottom:4px}
+.cover span{font-size:14px;opacity:.8}
+.empty b{font:800 22px Archivo,sans-serif;display:block;margin-bottom:6px}
+.empty a{color:#ffb547}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--ln);border-radius:12px;margin:14px 0 12px}
+.modes button{min-height:48px;border:0;border-radius:9px;background:none;color:var(--ink);font:700 16px Inter,sans-serif;cursor:pointer}
+.modes button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.desk{background:var(--pan);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.hd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.line{font:600 clamp(20px,2.3vw,26px)/1.4 Inter,sans-serif;letter-spacing:-.01em;margin:4px 0}
+.line.blur{filter:blur(9px);user-select:none}
+textarea{width:100%;min-height:84px;font:18px/1.5 Inter,sans-serif;padding:12px 14px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);resize:vertical}
+.res{font-size:18px;line-height:1.85;margin-top:8px}
+.res .w{border-radius:4px;padding:0 1px}
+.score{font:800 34px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;margin-right:8px}
+.ok{color:var(--ok)}.miss{color:var(--bad);text-decoration:underline wavy;text-underline-offset:4px}.near{color:var(--warn);text-decoration:underline dotted;text-underline-offset:4px}.extra{color:var(--mut);text-decoration:line-through}.mask{font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em}.hint1{color:#2a6fdb;text-decoration:underline;text-underline-offset:4px}.dview{line-height:1.9;margin:6px 0}
+.heard{color:var(--mut);font-size:15px;min-height:1.4em}
+.heard.live{color:var(--ink);font-weight:600;font-size:17px}
+.micwarn{border:2px solid var(--bad);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px;font-weight:600;line-height:1.6}
+.micwarn code{font:600 15px Inter,sans-serif;background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all}
+.autorow{border-top:1px dashed var(--ln);padding-top:10px}
+#sAuto[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.reps{min-height:34px;border-radius:8px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);font:600 14px Inter,sans-serif;padding:0 6px;margin-left:-4px}
+.vu{width:80px;height:10px;border-radius:5px;background:var(--ln);overflow:hidden}
+.vu i{display:block;height:100%;width:0;background:var(--bad)}
+.hint{font-size:14px;color:var(--mut)}
+kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2px;border-radius:4px;padding:0 5px;white-space:nowrap}
+.side{position:sticky;top:12px;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 24px)}
+.list{list-style:none;margin:0;padding:4px;overflow:auto;border:1px solid var(--ln);border-radius:12px;background:var(--pan);flex:1;min-height:200px}
+.seg{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:8px;padding:8px;border-radius:8px;cursor:pointer;align-items:baseline}
+.seg:hover{background:var(--bg)}
+.seg.cur{background:var(--bg);box-shadow:inset 3px 0 0 var(--or)}
+.seg .t{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.seg .x{font-size:15px;line-height:1.45}
+.seg .x.hide{color:transparent;text-shadow:0 0 7px var(--mut);user-select:none}
+.seg .p{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.paste{border:1px solid var(--ln);border-radius:12px;padding:14px;background:var(--pan)}
+.paste ol{margin:6px 0 10px;padding-left:20px;font-size:15px}
+.auto{border:1px solid var(--co);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:15px;font-weight:600}
+.quick{border:1px dashed var(--or);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:15px;line-height:2}
+.quick .btn{min-height:34px;padding:0 12px;cursor:grab;text-decoration:none}
+.paste textarea{min-height:150px;font-size:15px}
+.toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:calc(100% - 32px);z-index:9}
+@media(max-width:960px){.main{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none}.list{max-height:420px}}
+</style></head><body>
+<div class="wrap">
+  <div class="top">
+    <h1>Shadow <i>Studio</i></h1>
+    <form id="loadF"><input id="url" placeholder="Dán link YouTube" autocomplete="off" aria-label="Link YouTube"><button class="btn pri" type="submit">Mở</button></form>
+    <button class="btn" type="button" id="libBtn" aria-expanded="false">Video gợi ý</button>
+  </div>
+  <div id="libBox" hidden><div class="lib" id="lib"></div></div>
+</div>
+
+<div class="wrap main">
+  <section>
+    <div class="screen"><div id="yt"></div><button class="cover" id="cover" hidden><span><b>Video đang được che</b>Chỉ nghe tiếng để không nhìn thấy phụ đề. Bấm để hiện video.</span></button><div class="empty" id="empty"><div><b>Dán link YouTube để bắt đầu</b>hoặc chọn “Video gợi ý”.</div></div></div>
+
+    <div class="modes" role="tablist">
+      <button role="tab" id="mD" aria-selected="true">Nghe chép</button>
+      <button role="tab" id="mS" aria-selected="false">Nói đuổi</button>
+    </div>
+
+    <div class="desk">
+      <div class="hd"><span id="pos">Chưa có câu</span><span id="best"></span></div>
+
+      <div class="paste" id="paste" hidden>
+        <h2 style="font-size:20px">Thêm transcript cho video này</h2>
+        <div class="auto" id="autoBox" hidden><span id="autoSt"></span> <button class="btn" id="autoRetry" hidden style="min-height:34px">Thử lại</button></div>
+        <div class="quick" id="quick"><b>Cách nhanh (làm 1 lần):</b> kéo nút <a class="btn hot" id="bm" href="#">⚡ Lấy transcript</a> lên thanh dấu trang của Chrome (<kbd>⌘</kbd><kbd>⇧</kbd><kbd>B</kbd> để hiện thanh). Sau đó mở video trên YouTube và bấm nút đó: transcript tự chuyển sang đây.<br><b>Tự động hoàn toàn:</b> cài extension trong thư mục <code>shadow-studio/extension</code> (xem README), app sẽ tự lấy transcript mỗi khi mở video.</div>
+        <p class="hint" style="margin:10px 0 0">Hoặc dán tay:</p>
+        <ol>
+          <li>Trên YouTube, mở phần mô tả video, bấm <b>Hiện bản chép lời</b> (Show transcript).</li>
+          <li>Bôi đen toàn bộ khung transcript (có cả mốc thời gian), copy.</li>
+          <li>Dán vào ô dưới rồi bấm <b>Chia câu</b>.</li>
+        </ol>
+        <textarea id="trIn" placeholder="0:00&#10;Hi there! What can I get for you?&#10;0:03&#10;Can I get a large iced latte?"></textarea>
+        <div class="row"><button class="btn pri" id="trOk">Chia câu</button><a class="btn" id="ytLink" target="_blank" rel="noopener">Mở video trên YouTube</a><button class="btn" id="trCancel" hidden>Huỷ</button></div>
+      </div>
+
+      <div id="vD">
+        <div class="row">
+          <button class="btn hot" id="dPlay">▶ Nghe <kbd>Space</kbd></button>
+          <button class="btn" id="dSlow">Nghe chậm</button>
+          <span class="hint">Đã nghe <b id="dCnt">0</b> lần</span><span style="flex:1"></span><button class="btn" id="coverT">Hiện video</button>
+        </div>
+        <textarea id="dIn" placeholder="Gõ lại câu bạn vừa nghe…" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Câu bạn nghe được"></textarea>
+        <div class="row"><button class="btn pri" id="dChk">Kiểm tra <kbd>Enter</kbd></button><button class="btn" id="dHint">Gợi ý 1 từ</button><button class="btn" id="dShow">Xem đáp án</button><span style="flex:1"></span><button class="btn" id="dPrev">‹</button><button class="btn" id="dNext">Câu sau ›</button></div>
+        <div class="res" id="dRes" aria-live="polite"></div>
+      </div>
+
+      <div id="vS" hidden>
+        <div class="micwarn" id="micWarn" hidden></div>
+        <p class="line" id="sLine"></p>
+        <div class="row">
+          <button class="btn hot" id="sPlay">▶ Nghe <kbd>Space</kbd></button>
+          <button class="btn pri" id="sRec">● Nói theo <kbd>R</kbd></button>
+          <button class="btn" id="sMine" disabled>▶ Nghe lại bản ghi <kbd>P</kbd></button>
+          <button class="btn" id="sCmp" disabled>Mẫu → Bạn</button>
+          <span class="vu" aria-hidden="true"><i id="vu"></i></span>
+        </div>
+        <div class="row autorow"><button class="btn hot" id="sAuto" aria-pressed="false">▶ Luyện tự động</button><button class="btn" id="sPause" hidden>⏸ Tạm dừng <kbd>Space</kbd></button><span class="hint">nghe mẫu → nói theo → chấm → tự sang câu, mỗi câu</span> <select id="sReps" class="reps" aria-label="Số lần nói mỗi câu"><option value="1">1 lần</option><option value="2">2 lần</option><option value="3">3 lần</option><option value="4">4 lần</option><option value="5">5 lần</option><option value="7">7 lần</option><option value="10">10 lần</option></select> <label class="hint"><input type="checkbox" id="sBack"> nghe lại giọng mình sau khi chấm</label> <label class="hint"><input type="checkbox" id="sAutoRev"> tự nghe lại cả buổi khi xong</label><button class="btn" id="sReview" disabled>🔁 Nghe lại cả buổi</button><button class="btn" id="sReset" title="Xoá điểm và bản ghi Nói đuổi của video này, quay về câu 1">↺ Làm lại từ đầu</button></div>
+        <div class="row">
+          <button class="btn" id="sLoop" aria-pressed="false">Lặp câu</button>
+          <button class="btn" id="sHide" aria-pressed="false">Ẩn chữ</button>
+          <label class="hint"><input type="checkbox" id="sSim"> Nói cùng lúc với video (đeo tai nghe)</label>
+          <span style="flex:1"></span><button class="btn" id="sPrev">‹</button><button class="btn" id="sNext">Câu sau ›</button>
+        </div>
+        <div class="heard" id="heard" aria-live="polite"></div>
+        <div class="res" id="sRes" aria-live="polite"></div>
+      </div>
+
+      <p class="hint" style="margin:10px 0 0">Tốc độ: <button class="btn" id="rate" style="min-height:32px;padding:0 10px">1×</button> · <kbd>←</kbd><kbd>→</kbd> đổi câu<span id="micNote"></span></p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="hd" style="margin:0" id="listHd" hidden><b style="color:var(--ink);font-size:16px">Các câu</b><span><span id="vStat"></span> · <button class="btn" id="trEdit" style="min-height:30px;padding:0 8px;font-size:13px">Sửa transcript</button></span></div>
+    <ul class="list" id="segs" hidden></ul>
+  </aside>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+{
+const LIB=[
+ ["DasVrUWeQ10","Real Conversations at Native Speed","Hội thoại · B1–B2"],
+ ["wbbImS6h9h0","Real-Life English Conversations","Hội thoại · B1"],
+ ["jOE-wqMFPK0","Shadowing Real-life Conversations","Hội thoại · B1"],
+ ["iSCGH19zGIo","105 Daily Life Conversations","Hội thoại · A2–B1"],
+ ["JAh5gVQfjdE","Job interview: Tell me about yourself","Phỏng vấn · B1"],
+ ["-V5zR5lFvGo","How to Ace a Job Interview in English","Phỏng vấn · B1–B2"],
+ ["hAUGH7Pr8fM","A Day in the Life of a Software Developer","Công việc IT · B1"],
+ ["rAejJBmo55Y","Day in the Life of a Software Engineer at Google","Tốc độ thật · B2+"],
+ ["WMokf0EgTcA","BBC 6 Minute English: Wellbeing","BBC · B1–B2"],
+ ["1MbsafElUL4","Shadowing English with TED Talk","TED · B2"]
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,Math.max(3000,t.length*60))}
+const tfmt=t=>{t=Math.max(0,t||0);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=Math.floor(t%60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+
+/* ---------- text comparison ----------
+   Both sides are normalised to spoken words first (numbers, $, %, ordinals, times,
+   contractions, a.m./p.m., fillers), then aligned word by word (LCS).
+   A wrong word that replaces a right one counts once (a substitution), not as missing + extra. */
+const ONES=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'],TENS=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+function n2w(n){if(n<20)return ONES[n];if(n<100)return TENS[Math.floor(n/10)]+(n%10?' '+ONES[n%10]:'');if(n<1000)return ONES[Math.floor(n/100)]+' hundred'+(n%100?' '+n2w(n%100):'');
+  for(const [v,w] of [[1e9,'billion'],[1e6,'million'],[1e3,'thousand']])if(n>=v)return n2w(Math.floor(n/v))+' '+w+(n%v?' '+n2w(n%v):'');return String(n)}
+const ORD={one:'first',two:'second',three:'third',five:'fifth',eight:'eighth',nine:'ninth',twelve:'twelfth'};
+function ordinal(n){const w=n2w(n).split(' '),l=w.pop();return [...w,ORD[l]||(l.endsWith('y')?l.slice(0,-1)+'ieth':l+'th')].join(' ')}
+const OK={im:"i'm",ive:"i've",id:"i'd",youre:"you're",theyre:"they're",thats:"that's",whats:"what's",lets:"let's",its:"it's",hes:"he's",shes:"she's",theres:"there's",heres:"here's",whos:"who's",wheres:"where's",hows:"how's",dont:"don't",cant:"can't",wont:"won't",didnt:"didn't",isnt:"isn't",doesnt:"doesn't",couldnt:"couldn't",wouldnt:"wouldn't",shouldnt:"shouldn't",havent:"haven't",hasnt:"hasn't",hadnt:"hadn't",wasnt:"wasn't",werent:"weren't",arent:"aren't",youve:"you've",weve:"we've",theyve:"they've",youll:"you'll",theyll:"they'll",youd:"you'd",theyd:"they'd",gonna:"going to",wanna:"want to",gotta:"got to",kinda:"kind of",sorta:"sort of",alright:"all right",okay:"ok"};
+const TITLE={mr:'mister',mrs:'missus',ms:'miz',dr:'doctor',st:'saint'};
+const FILL=new Set(['um','uh','umm','uhm','er','erm','ah','hmm','hm','mm','mhm']);
+function expand(w){
+  w=w.toLowerCase().replace(/[’‘`´]/g,"'").replace(/[“”"]/g,'');
+  w=w.replace(/^[^a-z0-9$]+/,'').replace(/[^a-z0-9%]+$/,'');
+  if(/^[ap]\.?m$/.test(w))return [w[0]+'m'];                       // a.m. / p.m.
+  if(TITLE[w.replace(/\.$/,'')])return [TITLE[w.replace(/\.$/,'')]];  // Mr. -> mister
+  if(/^(1[1-9]\d\d|20[1-9]\d)s?$/.test(w)){const y=w.slice(0,4);w=n2w(+y.slice(0,2))+' '+(+y.slice(2)===0?'hundred':+y.slice(2)<10?'oh '+n2w(+y[3]):n2w(+y.slice(2)))+(w.length>4?'s':'')} // years: 2024 -> twenty twenty four
+  w=w.replace(/(\d),(?=\d{3}\b)/g,'$1');                            // 1,000
+  w=w.replace(/^\$(\d+(?:\.\d+)?)(k|m|bn)?$/,(m,x,u)=>x+(u?' '+u:'')+' dollars');
+  w=w.replace(/^(\d+)(st|nd|rd|th)$/,(m,x)=>ordinal(+x));
+  w=w.replace(/(\d+)\.(\d+)/g,(m,a,b)=>a+' point '+b.split('').join(' '));
+  w=w.replace(/(\d+):(\d\d)/g,(m,h,mm)=>h+' '+(+mm?(mm[0]==='0'?'oh '+mm[1]:mm):"o'clock"));
+  w=w.replace(/(\d+)%/g,'$1 percent').replace(/\d+/g,m=>n2w(+m));
+  w=w.replace(/\b[a-z]+\b/g,m=>OK[m]||m);
+  w=w.replace(/\bcan't\b/g,'can not').replace(/\bcannot\b/g,'can not').replace(/\bwon't\b/g,'will not').replace(/n't\b/g,' not').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'d\b/g,' would').replace(/\blet's\b/g,'let us').replace(/\b(it|that|what|there|here|he|she|who|where|how|everyone|nothing|this)'s\b/g,'$1 is').replace(/\bo'clock\b/g,'oclock');
+  return w.replace(/[^a-z0-9' ]+/g,' ').replace(/'/g,'').split(/\s+/).filter(x=>x&&!FILL.has(x)).map(x=>OK[x]||x).flatMap(x=>x.split(' '));
+}
+function osa(x,y){if(Math.abs(x.length-y.length)>2)return 9;const d=[];for(let i=0;i<=x.length;i++){d[i]=[i];for(let j=1;j<=y.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(x[i-1]===y[j-1]?0:1),i>1&&j>1&&x[i-1]===y[j-2]&&x[i-2]===y[j-1]?d[i-2][j-2]+1:9):j}return d[x.length][y.length]}
+const stem=w=>w.length<4?w:w.replace(/ies$/,'y').replace(/(ss)$/,'$1').replace(/(?<=[a-z]{2})(es|s|ed|d|ing)$/,'');
+const HOMO=[['their','there','theyre'],['your','youre'],['to','too','two'],['then','than'],['here','hear'],['know','no'],['write','right'],['where','wear'],['weather','whether'],['buy','by','bye'],['for','four'],['our','hour'],['which','witch'],['piece','peace'],['see','sea'],['would','wood'],['new','knew'],['whole','hole'],['weak','week'],['sun','son'],['meet','meat'],['accept','except'],['affect','effect'],['lose','loose'],['its','it'],['would','had']];
+const HM=new Map();HOMO.forEach(g=>g.forEach(w=>HM.set(w,g)));
+const near=(x,y)=>{const sx=stem(x);if(sx.length>=3&&sx===stem(y))return true;const g=HM.get(x);if(g&&g.includes(y))return true;const L=Math.max(x.length,y.length);return Math.min(x.length,y.length)>=4&&osa(x,y)<=(L>=8?2:1)};
+function compare(ref,got){
+  const rw=ref.split(/\s+/).filter(Boolean),a=[],org=[];
+  rw.forEach((w,i)=>expand(w).forEach(p=>{a.push(p);org.push(i)}));
+  for(let i=0;i+1<a.length;i++)if(a[i]==='a'&&/^(hundred|thousand|million|billion)$/.test(a[i+1]))a[i]='one';
+  const A=new Set(a),PAIR=new Map();for(let i=0;i+1<a.length;i++)PAIR.set(a[i]+a[i+1],[a[i],a[i+1]]);
+  const b0=got.split(/\s+/).flatMap(expand),b=[];
+  for(let i=0;i+1<b0.length;i++)if(b0[i]==='a'&&/^(hundred|thousand|million|billion)$/.test(b0[i+1]))b0[i]='one';
+  for(let k=0;k<b0.length;k++){
+    if(k+1<b0.length&&!A.has(b0[k])&&A.has(b0[k]+b0[k+1])){b.push(b0[k]+b0[k+1]);k++}  // "your self" -> yourself
+    else if(!A.has(b0[k])&&PAIR.has(b0[k]))b.push(...PAIR.get(b0[k]));                // "wellbeing" -> well being
+    else b.push(b0[k]);
+  }
+  const m=a.length,n=b.length;
+  const sim=(i,j)=>a[i]===b[j]?2:near(a[i],b[j])?1:0;
+  const L=Array.from({length:m+1},()=>new Uint16Array(n+1));
+  for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--){const s=sim(i,j);L[i][j]=Math.max(L[i+1][j],L[i][j+1],s?L[i+1][j+1]+s:0)}
+  const st=rw.map(()=>'ok'),ins=rw.map(()=>[]),tail=[];let i=0,j=0,hit=0,close=0,extra=0,miss=0;
+  const worse=(k,v)=>{const r={ok:0,near:1,miss:2};if(r[v]>r[st[k]])st[k]=v};
+  while(i<m||j<n){
+    const s=i<m&&j<n?sim(i,j):0;
+    if(s&&L[i][j]===L[i+1][j+1]+s){if(s===2)hit++;else{close++;worse(org[i],'near')}i++;j++}
+    else if(j<n&&(i>=m||L[i][j+1]>=L[i+1][j])){extra++;(i<m?ins[org[i]]:tail).push(b[j]);j++}
+    else{miss++;worse(org[i],'miss');i++}
+  }
+  const x=w=>`<span class="w extra">${esc(w)}</span>`;
+  const html=rw.map((w,k)=>ins[k].map(x).join(' ')+(ins[k].length?' ':'')+`<span class="w ${st[k]}">${esc(w)}</span>`).join(' ')+(tail.length?' '+tail.map(x).join(' '):'');
+  // extras that stand in for a missed word are substitutions: already counted by the miss
+  const score=m?Math.max(0,Math.min(100,Math.round(100*(hit+close*0.6-Math.max(0,extra-miss)*0.5)/m))):0;
+  return{html,score,st,rw,ins,tail,missed:st.filter(v=>v==='miss').length,near:st.filter(v=>v==='near').length,extra};
+}
+
+/* ---------- transcript parsing ---------- */
+const TS=/^\[?\(?(\d{1,2}(?::\d{1,2}){1,2})(?:[.,]\d+)?\]?\)?$/;
+const toSec=t=>t.split(':').reduce((a,v)=>a*60+(+v),0);
+function parseTranscript(raw){
+  raw=raw.replace(/\r/g,'').trim();if(!raw)return[];
+  const out=[];
+  if(/-->/.test(raw)){ // SRT / VTT
+    const blocks=raw.split(/\n\s*\n/);
+    for(const b of blocks){const ls=b.split('\n');const k=ls.findIndex(l=>/-->/.test(l));if(k<0)continue;
+      const [s,e]=ls[k].split('-->').map(x=>x.trim().split(/\s/)[0].replace(',','.'));
+      const sec=x=>{const p=x.split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p[0]*60+p[1]};
+      const text=ls.slice(k+1).join(' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+      if(text&&!(out.length&&out[out.length-1].text===text))out.push({start:sec(s),end:sec(e),text})}
+    return out;
+  }
+  const lines=raw.split('\n').map(l=>l.trim()).filter(Boolean);let cur=null;
+  for(const l of lines){
+    if(/^(\d+\s+(giây|phút|giờ|seconds?|minutes?|hours?),?\s*)+$/i.test(l))continue; // YouTube accessibility labels
+    const m=l.match(/^\[?(\d{1,2}(?::\d{1,2}){1,2})\]?\s+(.+)$/);
+    if(TS.test(l)){cur={start:toSec(l.match(TS)[1]),text:''};out.push(cur)}
+    else if(m){cur={start:toSec(m[1]),text:m[2]};out.push(cur)}
+    else if(cur){cur.text=(cur.text+' '+l).trim()}
+  }
+  out.forEach(s=>{s.text=s.text.replace(/\[[^\]]*[a-z][^\]]*\]/gi,'').replace(/\s+/g,' ').trim()}); // drop [music], [applause]…
+  const res=out.filter(s=>s.text);
+  res.forEach((s,i)=>{const cap=s.start+Math.max(4,s.text.split(' ').length*0.55+2);s.end=i<res.length-1?Math.min(res[i+1].start,cap):cap});
+  return res;
+}
+/* Cut the transcript into short practice chunks (≤ ~12 words). YouTube rows are ~8 s and don't follow sentences,
+   so: spread each row's words over its time (by characters), split at . ! ?, then split long sentences at a
+   comma or before a linking word. Times inside a row are estimates, so each chunk gets a little padding. */
+const CONJ=new Set(['and','but','so','because','or','that','which','who','when','where','if','then','while','although','though','until','before','after']);
+function chunkify(rows,MAX=12){
+  const W=[];
+  for(const r of rows){const ws=r.text.split(' ').filter(Boolean),L=ws.reduce((a,w)=>a+w.length+1,0),d=Math.max(0.5,r.end-r.start);let acc=0;
+    for(const w of ws){const t=r.start+d*acc/L;acc+=w.length+1;W.push({w,t,e:r.start+d*acc/L})}}
+  const sents=[];let cur=[];
+  for(const x of W){cur.push(x);if(/[.!?…]["'”’)\]]*$/.test(x.w)&&!/^(mr|mrs|ms|dr|st)\.$/i.test(x.w)){sents.push(cur);cur=[]}}
+  if(cur.length)sents.push(cur);
+  const out=[];
+  const split=s=>{
+    while(s.length>MAX){
+      const target=Math.ceil(s.length/Math.ceil(s.length/MAX));let best=target,bs=-1e9;
+      for(let k=3;k<=Math.min(MAX,s.length-3);k++){
+        const prev=s[k-1].w,next=s[k].w.toLowerCase().replace(/[^a-z']/g,'');
+        const sc=(/[,;:—–]$/.test(prev)?3:CONJ.has(next)?2:0)-Math.abs(k-target)*0.35;
+        if(sc>bs){bs=sc;best=k}}
+      out.push(s.slice(0,best));s=s.slice(best)}
+    if(s.length)out.push(s)};
+  sents.forEach(split);
+  // fold 1–2 word bits ("Exactly.", "been?") into a neighbour when it still fits
+  const res=[];
+  for(let i=0;i<out.length;i++){const c=out[i];
+    if(c.length<=2&&res.length&&res[res.length-1].length+c.length<=MAX+2){res[res.length-1].push(...c);continue}
+    if(c.length<=2&&out[i+1]&&out[i+1].length+c.length<=MAX+2){out[i+1]=[...c,...out[i+1]];continue}
+    res.push(c)}
+  return res.map(c=>({start:Math.max(0,c[0].t-0.25),end:c[c.length-1].e+0.35,text:c.map(x=>x.w).join(' ')}));
+}
+
+/* ---------- state ---------- */
+let player=null,ready=false,vid=null,V=null,segs=[],ci=0,mode=LS.get('studio:mode','D'),loop=false,hide=false,busy=null,tick=null,plays=0,checked=false,shown=false;
+const RATES=[0.5,0.75,1,1.25];let rate=LS.get('studio:rate',1);
+const recs={};
+/* Recordings are also kept in IndexedDB (key "video|sentence start"), so they survive a reload. */
+const IDB=(()=>{let p=null;
+  const db=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('shadow-studio',1);r.onupgradeneeded=()=>r.result.createObjectStore('recs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const run=(mode,f)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('recs',mode),q=f(t.objectStore('recs'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}));
+  const range=id=>IDBKeyRange.bound(id+'|',id+'|\uffff');
+  return{put:(k,b)=>run('readwrite',st=>st.put(b,k)),
+    clear:id=>run('readwrite',st=>st.delete(range(id))),
+    load:id=>db().then(d=>new Promise((res,rej)=>{const out=[],t=d.transaction('recs'),c=t.objectStore('recs').openCursor(range(id));
+      c.onsuccess=()=>{const r=c.result;if(r){out.push([r.key,r.value]);r.continue()}};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)}))}})();
+async function loadRecs(id){
+  let rows=[];try{rows=await IDB.load(id)}catch(e){return}
+  if(vid!==id)return;const idx=new Map(segs.map((s,i)=>[key(i),i]));
+  for(const [k,b] of rows){const i=idx.get(k.slice(id.length+1));if(i==null)continue;const rk=id+':'+i;if(recs[rk])continue;recs[rk]=URL.createObjectURL(b)}
+  updRecBtns();
+}
+const vKey=id=>'studio2:'+id;
+const key=i=>segs[i]?String(Math.round(segs[i].start*10)):String(i);
+function saveV(){if(!vid)return;LS.set(vKey(vid),V);const r=LS.get('studio:recent',[]).filter(x=>x!==vid);r.unshift(vid);LS.set('studio:recent',r.slice(0,12))}
+function buildSegs(){segs=V&&V.raw?chunkify(parseTranscript(V.raw)):[];if(ci>=segs.length)ci=Math.max(0,segs.length-1)}
+
+/* ---------- YouTube ---------- */
+function parseId(u){u=u.trim();if(/^[\w-]{11}$/.test(u))return u;try{const x=new URL(u.startsWith('http')?u:'https://'+u);if(x.hostname.includes('youtu.be'))return x.pathname.slice(1,12);const v=x.searchParams.get('v');if(v)return v.slice(0,11);const m=x.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/);if(m)return m[2]}catch(e){}return null}
+window.onYouTubeIframeAPIReady=()=>{ready=true;if(vid)mount()};
+function mount(){
+  if(!ready)return;$('empty').hidden=true;const start=segs[ci]?segs[ci].start:0;
+  if(player){player.cueVideoById({videoId:vid,startSeconds:start});return}
+  player=new YT.Player('yt',{videoId:vid,playerVars:{playsinline:1,rel:0,modestbranding:1,cc_load_policy:0,start:Math.floor(start),origin:location.origin},
+    events:{onReady:()=>player.setPlaybackRate(rate),
+      onStateChange:e=>{if(e.data===1){try{player.setOption('captions','track',{});player.unloadModule('captions')}catch(x){}}if(e.data===1&&V&&!V.title){const d=player.getVideoData();if(d&&d.title){V.title=d.title;saveV()}}},
+      onError:e=>{$('empty').hidden=false;$('empty').innerHTML=(e.data===101||e.data===150||e.data===153)?`<div><b>Kênh này không cho phát ở trang khác</b><a href="https://www.youtube.com/watch?v=${esc(vid)}" target="_blank" rel="noopener">Mở trên YouTube</a> hoặc chọn video khác.</div>`:`<div><b>Không phát được video</b>Mã lỗi ${esc(e.data)}</div>`}}});
+}
+window.studioState=()=>({t:ct(),state:player&&player.getPlayerState?player.getPlayerState():null,busy,ci,mode,rec:rec.on,recUrl:recs[vid+':'+ci]||null,ab:!!abAudio&&!abAudio.paused});
+function openVideo(id,noAuto){
+  if(!id){toast('Link YouTube chưa đúng');return}
+  stopAll();vid=id;const lib=LIB.find(x=>x[0]===id);
+  $('paste').dataset.edit='';$('trCancel').hidden=true;$('trIn').value='';
+  V=LS.get(vKey(id),null)||{title:lib?lib[1]:'',raw:'',d:{},s:{},last:0};
+  ci=V.last||0;buildSegs();saveV();
+  $('libBox').hidden=true;$('libBtn').setAttribute('aria-expanded','false');$('url').value='';
+  $('empty').hidden=false;$('empty').innerHTML='<div><b>Đang tải video…</b></div>';mount();
+  $('ytLink').href='https://www.youtube.com/watch?v='+id;
+  try{history.replaceState(null,'','#'+id)}catch(e){}
+  $('autoBox').hidden=true;
+  newSentence();loadRecs(id);
+  if(!noAuto&&!V.raw)setTimeout(()=>{if(vid===id&&!V.raw)autoFetch(id)},0);
+}
+
+/* ---------- playback ---------- */
+const ct=()=>player&&player.getCurrentTime?player.getCurrentTime():0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let pend=null,lgen=0,inLoop=false,saying=false,abAudio=null;
+function halt(){clearInterval(tick);if(pend){const p=pend;pend=null;p(false)}}
+/* Plays one sentence. Resolves true when it reached the end, false when stopped.
+   The end check only counts once the player reports a time inside the sentence:
+   right after seekTo, getCurrentTime can still return the old position. */
+function playSeg(i=ci,r=rate){
+  const s=segs[i];if(!s||!player||!player.seekTo)return Promise.resolve(false);
+  halt();busy=i;player.setPlaybackRate(r);player.seekTo(s.start,true);player.playVideo();
+  const t0=Date.now(),lim=(s.end-s.start)/r*1000+8000;let seen=false;
+  return new Promise(res=>{pend=res;tick=setInterval(()=>{
+    const t=ct();if(!seen&&t>=s.start-0.3&&t<s.end-0.05)seen=true;
+    if((seen&&t>=s.end-0.05)||(seen&&player.getPlayerState()===0)||Date.now()-t0>lim){clearInterval(tick);pend=null;busy=null;player.pauseVideo();player.setPlaybackRate(rate);res(true)}},40)});
+}
+async function listen(slow){
+  if(reviewOn){stopReview();return}
+  if(autoT||autoOn){pauseAuto();return}
+  if(paused){resumeAuto();return}
+  if(busy!==null||inLoop){stopAll();return}
+  const i=ci,g=++lgen;inLoop=true;
+  try{do{if(!await playSeg(i,slow?Math.max(0.5,rate-0.25):rate))return;if(!(mode==='S'&&loop))return;await sleep(500)}while(lgen===g&&mode==='S'&&loop&&ci===i&&!rec.on)}
+  finally{if(lgen===g)inLoop=false}
+}
+function stopAll(){clearTimeout(autoT);autoT=0;busy=null;lgen++;inLoop=false;saying=false;halt();if(abAudio){abAudio.pause();abAudio=null}try{player&&player.pauseVideo&&player.pauseVideo()}catch(e){}stopRec(true)}
+
+/* ---------- dictation ---------- */
+/* Dictation: check → fix what's wrong → check again. The answer stays hidden until you get it all or give up.
+   The score saved is your FIRST try (that's the real listening level); later tries only help you learn. */
+let dTries=[],dHints=new Set(),dLast='',dLastR=null;
+const maskW=w=>{let first=true;return w.replace(/[A-Za-z0-9']/g,c=>{if(first){first=false;return c}return '_'})};
+function dictView(r){
+  const x=w=>`<span class="w extra">${esc(w)}</span>`;
+  return r.rw.map((w,k)=>{const pre=r.ins[k].map(x).join(' ')+(r.ins[k].length?' ':'');
+    if(r.st[k]==='ok')return pre+`<span class="w ok">${esc(w)}</span>`;
+    if(dHints.has(k))return pre+`<span class="w hint1">${esc(w)}</span>`;
+    return pre+`<span class="w ${r.st[k]} mask">${esc(maskW(w))}</span>`}).join(' ')+(r.tail.length?' '+r.tail.map(x).join(' '):'');
+}
+function finishDict(first){  // sentence done: reveal it, save the first-try score
+  checked=true;
+  if(!shown&&first!=null){V.d[key(ci)]=Math.max(V.d[key(ci)]??0,first);saveV()}
+  renderList();renderHd();
+}
+function checkDict(){
+  const s=segs[ci];if(!s)return;const v=$('dIn').value.trim();
+  if(!v){toast('Gõ câu bạn nghe được trước đã');$('dIn').focus();return}
+  if(checked){go(ci+1,true);return}
+  if(v===dLast&&dTries.length){showAnswer();return}  // Enter again without changes = give up, show the answer
+  const r=compare(s.text,v);dLast=v;dTries.push(r.score);
+  const tries=dTries.map((x,i)=>`lần ${i+1}: ${x}%`).join(' · ');
+  if(r.score===100||r.st.every(x=>x==='ok')&&!r.extra){
+    finishDict(dTries[0]);
+    $('dRes').innerHTML=`<span class="score ok">${r.score}%</span><span class="hint">${dTries.length===1?'đúng ngay lần đầu':'đã sửa đúng'} · ${tries}${dHints.size?' · '+dHints.size+' gợi ý':''}</span><div>${esc(s.text)}</div><div class="hint">Enter để sang câu tiếp</div>`;return;
+  }
+  const bad=r.st.filter(x=>x!=='ok').length;
+  $('dRes').innerHTML=`<span class="score">${r.score}%</span><span class="hint">${tries}</span><div class="dview">${dictView(r)}</div>`+
+    `<div class="hint">${bad?`${bad} từ chưa đúng (đỏ: thiếu/sai, cam: gần đúng, chỉ hiện chữ cái đầu). `:''}${r.extra?'Chữ gạch ngang là thừa. ':''}Đang phát lại câu (từ lần 3 thì chậm hơn). <kbd>Esc</kbd> nghe lại, <kbd>Shift</kbd>+<kbd>Esc</kbd> nghe chậm, <kbd>Tab</kbd> gợi ý 1 từ. Sửa rồi <kbd>Enter</kbd>. <kbd>Enter</kbd> lần nữa mà không sửa = xem đáp án.</div>`;
+  dLastR=r;$('dIn').focus();
+  if(busy===null&&!inLoop)setTimeout(()=>{if(!checked&&busy===null&&!inLoop)dListen(dTries.length>=3)},400);  // 3rd miss on: slower
+}
+function showAnswer(){
+  const s=segs[ci];if(!s||checked)return;const had=dTries.length;
+  if(!had)shown=true;  // gave up before any try: no score
+  finishDict(had?dTries[0]:null);
+  $('dRes').innerHTML=`<div class="hint">Đáp án${had?` · điểm lần đầu ${dTries[0]}% được lưu`:' (không tính điểm câu này)'}:</div>${had&&dLastR?`<div class="dview">${dLastR.rw.map((w,k)=>`<span class="w ${dLastR.st[k]==='ok'?'ok':'miss'}">${esc(w)}</span>`).join(' ')}</div>`:esc(s.text)}<div class="hint">Enter để sang câu tiếp</div>`;
+  $('dIn').focus();
+}
+const dListen=slow=>{if(busy===null&&!inLoop){plays++;$('dCnt').textContent=plays}listen(slow);$('dIn').focus()};
+$('dPlay').onclick=()=>dListen(false);
+$('dSlow').onclick=()=>dListen(true);
+$('dChk').onclick=checkDict;
+$('dShow').onclick=showAnswer;
+$('dHint').onclick=()=>{const s=segs[ci];if(!s||checked)return;
+  const r=dLastR||compare(s.text,$('dIn').value.trim()||'');if(!dLastR)dLastR=r;
+  const k=r.st.findIndex((x,k)=>x!=='ok'&&!dHints.has(k));
+  if(k<0){toast('Không còn từ nào để gợi ý. Bấm Kiểm tra.');return}
+  dHints.add(k);
+  $('dRes').innerHTML=`${dTries.length?`<span class="hint">${dTries.map((x,i)=>`lần ${i+1}: ${x}%`).join(' · ')}</span>`:''}<div class="dview">${dictView(r)}</div><div class="hint">Gợi ý: từ màu xanh. Sửa rồi <kbd>Enter</kbd>.</div>`;$('dIn').focus()};
+$('dIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();checkDict()}});
+
+/* ---------- shadowing: record + recognise ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const rec={on:false,mr:null,chunks:[],sr:null,text:'',partial:'',stream:null,ac:null,raf:0,timer:0,seg:0};
+// Asks for the microphone (Brave/Chrome shows its prompt now). Returns false and shows the red box when it can't.
+async function getMic(){
+  if(rec.stream&&rec.stream.getAudioTracks().some(t=>t.readyState==='live'))return true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){micWarn('error');return false}
+  try{rec.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});micWarn('');return true}
+  catch(e){rec.stream=null;micWarn(e&&e.name==='NotAllowedError'&&!/system/i.test(e.message||'')?'denied':'error');return false}
+}
+async function startRec(maxSec,ok){
+  if(rec.on)return;
+  if(!await getMic())return;
+  if(rec.on||(ok&&!ok()))return;
+  rec.on=true;rec.seg=ci;rec.text='';rec.partial='';rec.srErr='';rec.said='';
+  $('sRec').classList.add('rec');$('sRec').innerHTML='■ Dừng ghi <kbd>R</kbd>';$('sRes').innerHTML='';rec.endAt=maxSec?Date.now()+maxSec*1000:0;showRecStatus();clearInterval(rec.cd);rec.cd=setInterval(showRecStatus,250);
+  try{const mr=new MediaRecorder(rec.stream),ch=[];mr.chunks=ch;mr.ondataavailable=e=>e.data.size&&ch.push(e.data);mr.start();rec.mr=mr}catch(e){rec.mr=null}
+  if(SR){try{const r=new SR();r.lang='en-US';r.continuous=true;r.interimResults=true;
+    r.onresult=e=>{if(r.dead)return;let f='',p='';for(let k=0;k<e.results.length;k++){const t=e.results[k][0].transcript;e.results[k].isFinal?f+=t+' ':p+=t}rec.text=f.trim();rec.partial=p;rec.said=(f+p).trim();showRecStatus()};
+    r.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')rec.srErr=e.error;if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('Trình duyệt không cho nhận dạng giọng nói, chỉ ghi âm được.');else if(e.error==='network')toast(navigator.brave?'Brave không hỗ trợ nhận dạng giọng nói. Vẫn ghi âm được, bấm “Mẫu → Bạn” để tự so.':'Nhận dạng giọng nói cần mạng.')};rec.sr=r;r.start()}catch(e){rec.sr=null}}
+  try{const ac=rec.ac||(rec.ac=new AudioContext());if(ac.state==='suspended')ac.resume();const an=ac.createAnalyser();an.fftSize=512;const src=ac.createMediaStreamSource(rec.stream);src.connect(an);rec.src=src;const b=new Uint8Array(512);let lvl=0;
+    const f=()=>{an.getByteTimeDomainData(b);let m=0;for(const v of b)m=Math.max(m,Math.abs(v-128));lvl=Math.max(Math.min(100,m/60*100),lvl*0.92);$('vu').style.width=lvl.toFixed(0)+'%';if(rec.on)rec.raf=requestAnimationFrame(f);else $('vu').style.width='0'};f()}catch(e){}
+  if(maxSec)rec.timer=setTimeout(()=>stopRec(),maxSec*1000);
+}
+function stopRec(silent){
+  if(!rec.on)return;rec.on=false;clearTimeout(rec.timer);clearInterval(rec.cd);$('heard').classList.remove('live');if(!silent)$('heard').textContent='⏳ Đang xử lý bản ghi…';else if(/^🔴/.test($('heard').textContent))$('heard').textContent='';cancelAnimationFrame(rec.raf);$('vu').style.width='0';
+  try{rec.src&&rec.src.disconnect()}catch(e){}rec.src=null;
+  $('sRec').classList.remove('rec');$('sRec').innerHTML='● Nói theo <kbd>R</kbd>';
+  const i=rec.seg,k=vid+':'+i,mr=rec.mr;rec.mr=null;let pending=0;
+  const finish=()=>{if(--pending>0)return;if(!silent)$('heard').textContent=rec.said?'Máy nghe được: '+rec.said:'';if(!silent)scoreShadow(i,(rec.text+' '+rec.partial).trim(),rec.srErr);updRecBtns();if(!silent)autoNext(i)};
+  if(mr&&mr.state!=='inactive'){pending++;mr.onstop=()=>{if(recs[k])URL.revokeObjectURL(recs[k]);const blob=new Blob(mr.chunks,{type:mr.mimeType||'audio/webm'});recs[k]=URL.createObjectURL(blob);if(blob.size)IDB.put(vid+'|'+key(i),blob).catch(()=>{});finish()};mr.stop()}
+  if(rec.sr){pending++;const r=rec.sr;rec.sr=null;let done=false;const end=()=>{if(!done){done=true;r.dead=true;finish()}};r.onend=end;setTimeout(end,1500);try{r.stop()}catch(e){end()}}
+  if(!pending){pending=1;finish()}
+}
+function scoreShadow(i,said,srErr){
+  const s=segs[i];if(!s)return;
+  if(!said&&srErr){$('sRes').innerHTML='<span class="hint">Đã ghi âm. '+(navigator.brave?'Brave không chấm điểm giọng nói được':'Trình duyệt không nhận dạng được giọng nói lúc này')+': bấm “Mẫu → Bạn” để tự so. Muốn có điểm, dùng Chrome hoặc Edge.</span>';return}
+  if(!SR){$('sRes').innerHTML='<span class="hint">Đã ghi âm. Bấm “Mẫu → Bạn” để tự so. (Chấm điểm cần Chrome hoặc Edge.)</span>';return}
+  if(!said){$('sRes').innerHTML='<span class="hint">Chưa nghe ra chữ nào. Nói to, rõ hơn, hoặc kiểm tra micro.</span>';return}
+  const r=compare(s.text,said);V.s[key(i)]=Math.max(V.s[key(i)]||0,r.score);saveV();
+  if(i!==ci)return;
+  $('sRes').innerHTML=`<span class="score ${r.score>=80?'ok':''}">${r.score}%</span><span class="hint">${r.score>=90?'rất khớp':r.score>=70?'khá tốt':'nghe lại, thử chậm hơn'}</span><div>${r.html}</div><div class="hint">Từ gạch đỏ là máy không nghe ra. Bấm “Mẫu → Bạn” để so giọng.</div>`;
+  renderList();renderHd();
+}
+async function sayIt(){
+  if(reviewOn){stopReview();return}
+  if(rec.on){busy=null;halt();try{player.pauseVideo()}catch(e){}stopRec();return} // stop and score
+  if(saying||busy!==null||inLoop){if(autoOn)stopAuto('Đã dừng luyện tự động.');else stopAll();return} // pressed again while the sample plays: cancel
+  const s=segs[ci];if(!s)return;stopAll();
+  const dur=(s.end-s.start)/rate,i=ci;saying=true;
+  const live=()=>saying&&ci===i;
+  try{
+    $('sRes').innerHTML='';
+    if(!await getMic()){if(autoOn)setAuto(false);return}
+    if(!live())return;                       // ask for the mic first, while the click is fresh
+    const canPlay=!!(player&&player.seekTo);
+    if($('sSim').checked){await startRec(dur+1.5,live);if(!rec.on||!live())return;await sleep(250);if(live()&&canPlay)await playSeg(i)}
+    else{
+      if(canPlay){
+        $('sRec').innerHTML='■ Huỷ <kbd>R</kbd>';$('heard').classList.add('live');$('heard').textContent='🔊 Nghe câu mẫu… phát xong sẽ tự ghi âm, bạn nói lại ngay.';
+        const ok=await playSeg(i);
+        if(!live()){$('heard').textContent='';$('heard').classList.remove('live');$('sRec').innerHTML='● Nói theo <kbd>R</kbd>';return}
+        if(!ok)return;
+      }else toast('Video chưa tải xong, ghi âm luôn không phát mẫu.');
+      await startRec(dur*1.5+1.5,live);
+    }
+  }finally{saying=false;if(!rec.on){$('sRec').innerHTML='● Nói theo <kbd>R</kbd>';$('heard').classList.remove('live')}}
+}
+function showRecStatus(){
+  if(!rec.on)return;const left=rec.endAt?Math.max(0,Math.ceil((rec.endAt-Date.now())/1000)):0;
+  $('heard').classList.add('live');
+  $('heard').textContent='🔴 Đang ghi âm'+(autoOn&&reps()>1?` (lần ${repDone+1}/${reps()})`:'')+', nói lại câu vừa nghe'+(left?` (còn ${left} giây, bấm R để dừng sớm)`:'')+(rec.said?': '+rec.said:'');
+}
+/* Auto mode: after each recording, move to the next sentence and run "Nói theo" again. */
+let autoT=0,repDone=0;
+const reps=()=>Math.max(1,+$('sReps').value||1);
+$('sReps').value=String(LS.get('studio:reps',1));if(!$('sReps').value)$('sReps').value='1';
+$('sReps').onchange=()=>{LS.set('studio:reps',reps());repDone=0;$('sReps').blur()};
+let autoOn=false;
+$('sBack').checked=LS.get('studio:back',true);$('sBack').onchange=()=>LS.set('studio:back',$('sBack').checked);
+$('sAutoRev').checked=LS.get('studio:autorev',true);$('sAutoRev').onchange=()=>LS.set('studio:autorev',$('sAutoRev').checked);
+function setAuto(on){autoOn=on;if(!on){clearTimeout(autoT);autoT=0}autoUI()}
+function autoUI(){const run=autoOn||paused;$('sAuto').setAttribute('aria-pressed',run);$('sAuto').innerHTML=run?'■ Dừng luyện tự động':'▶ Luyện tự động';
+  $('sPause').hidden=!run;$('sPause').innerHTML=paused?'▶ Tiếp tục <kbd>Space</kbd>':'⏸ Tạm dừng <kbd>Space</kbd>';$('sPause').classList.toggle('hot',paused)}
+/* Pause keeps your place (sentence and repeat count). Whatever was playing or recording is dropped and that repeat is done again on resume. */
+let paused=false;
+function pauseAuto(){if(!autoOn&&!autoT)return;paused=true;setAuto(false);stopAll();
+  setTimeout(()=>{$('heard').classList.remove('live');$('heard').textContent=`⏸ Đã tạm dừng ở câu ${ci+1}, lần ${Math.min(repDone+1,reps())}/${reps()}. Space hoặc “Tiếp tục” để chạy tiếp.`},0)}
+function resumeAuto(){if(!paused||!segs.length)return;paused=false;
+  if(repDone>=reps()){  // paused after this sentence was already done
+    if(ci>=segs.length-1){autoUI();toast('Đã luyện hết video 🎉');return}
+    go(ci+1,false)}
+  setAuto(true);sayIt()}
+$('sPause').onclick=()=>paused?resumeAuto():pauseAuto();
+// User took control (cancel, other sentence, other mode): end the automatic run.
+function stopAuto(note){if(!autoOn&&!autoT&&!paused)return;paused=false;setAuto(false);stopAll();if(note)setTimeout(()=>{$('heard').classList.remove('live');$('heard').textContent=note},0)}
+$('sAuto').onclick=()=>{if(autoOn||paused){stopAuto('Đã dừng luyện tự động.');return}if(!segs.length)return;setAuto(true);repDone=0;sayIt()};
+// Plays a recording; resolves true when it ended, false when stopped (stopAll pauses it).
+function playRecording(u){return new Promise(res=>{const a=new Audio(u);abAudio=a;let done=false;
+  const end=ok=>{if(done)return;done=true;if(abAudio===a)abAudio=null;res(ok)};a.onended=()=>end(true);a.onpause=()=>end(a.ended);a.onerror=()=>end(true);
+  a.play().catch(()=>end(true))})}
+async function autoNext(i){
+  clearTimeout(autoT);autoT=0;
+  if(mode!=='S'||!autoOn||ci!==i)return;
+  const said=$('heard').textContent;
+  repDone++;
+  if($('sBack').checked&&recs[vid+':'+i]){  // after scoring: hear yourself
+    $('heard').textContent='🔁 Nghe lại giọng bạn… (Space tạm dừng)';
+    const ok=await playRecording(recs[vid+':'+i]);
+    if(!ok||mode!=='S'||!autoOn||ci!==i)return;
+  }
+  const n=reps(),msg=said,pre=msg?msg+' · ':'';
+  if(repDone<n){  // same sentence again
+    $('heard').textContent=pre+`Lần ${repDone}/${n} xong. Nói lại câu này sau 3 giây… (Space tạm dừng)`;
+    autoT=setTimeout(()=>{autoT=0;if(mode==='S'&&autoOn&&ci===i)sayIt()},3000);return;
+  }
+  if(ci>=segs.length-1){setAuto(false);if(!$('sAutoRev').checked){toast('Đã luyện hết video 🎉');return}toast('Đã luyện hết video 🎉 Nghe lại cả buổi…');autoT=setTimeout(()=>{autoT=0;reviewAll()},1500);return}
+  $('heard').textContent=pre+(n>1?`Đủ ${n} lần. `:'')+'Sang câu sau sau 3 giây… (Space tạm dừng)';
+  autoT=setTimeout(()=>{autoT=0;if(mode==='S'&&autoOn&&ci===i){go(i+1,false);sayIt()}},3000);
+}
+async function compareAB(){const u=recs[vid+':'+ci];if(!u)return;stopAll();if(!await playSeg(ci))return;await sleep(300);const a=new Audio(u);abAudio=a;a.onended=()=>{if(abAudio===a)abAudio=null};try{await a.play()}catch(e){}}
+function updRecBtns(){const has=!!(vid&&recs[vid+':'+ci]);$('sCmp').disabled=!has;$('sMine').disabled=!has;if(!reviewOn)$('sReview').disabled=!recIdx().length}
+/* Review: every sentence you recorded, in order: the original, then you. */
+let reviewOn=false;
+const recIdx=()=>segs.map((s,i)=>i).filter(i=>vid&&recs[vid+':'+i]);
+function setReviewUI(on){reviewOn=on;$('sReview').innerHTML=on?'■ Dừng nghe lại':'🔁 Nghe lại cả buổi';$('sReview').disabled=!on&&!recIdx().length}
+async function reviewAll(){
+  if(reviewOn){stopReview();return}
+  const list=recIdx();if(!list.length)return;
+  paused=false;setAuto(false);stopAll();setReviewUI(true);
+  try{
+    for(let k=0;k<list.length;k++){
+      const i=list[k];ci=i;V.last=i;saveV();newSentence();
+      $('heard').classList.add('live');$('heard').textContent=`🔁 Câu ${k+1}/${list.length}: 🔊 mẫu…`;
+      if(!await playSeg(i)||!reviewOn)return;
+      await sleep(300);if(!reviewOn)return;
+      $('heard').textContent=`🔁 Câu ${k+1}/${list.length}: 🗣 bạn…`;
+      if(!await playRecording(recs[vid+':'+i])||!reviewOn)return;
+      await sleep(600);if(!reviewOn)return;
+    }
+    toast('Đã nghe lại hết '+list.length+' câu');
+  }finally{$('heard').classList.remove('live');if(reviewOn){$('heard').textContent='';setReviewUI(false)}}
+}
+function stopReview(){if(!reviewOn)return;setReviewUI(false);stopAll();$('heard').classList.remove('live');$('heard').textContent='Đã dừng nghe lại.'}
+$('sReview').onclick=reviewAll;
+// Reset the shadowing lesson of this video: scores, recordings, back to sentence 1.
+$('sReset').onclick=()=>{if(!vid||!segs.length)return;
+  if(!confirm('Làm lại bài Nói đuổi từ đầu? Điểm và bản ghi của video này sẽ bị xoá (bài Nghe chép giữ nguyên).'))return;
+  stopReview();stopAuto();stopAll();
+  for(const k of Object.keys(recs))if(k.startsWith(vid+':')){URL.revokeObjectURL(recs[k]);delete recs[k]}
+  IDB.clear(vid).catch(()=>{});
+  V.s={};saveV();go(0);toast('Đã làm lại từ đầu: câu 1, chưa có điểm.')};
+// Plays your own recording of this sentence. Pressing again stops it.
+async function playMine(){
+  if(abAudio){stopAll();return}
+  const u=recs[vid+':'+ci];if(!u){toast('Câu này chưa có bản ghi. Bấm “Nói theo” trước.');return}
+  stopAll();const a=new Audio(u);abAudio=a;$('sMine').innerHTML='■ Dừng nghe <kbd>P</kbd>';
+  const done=()=>{if(abAudio===a)abAudio=null;$('sMine').innerHTML='▶ Nghe lại bản ghi <kbd>P</kbd>'};
+  a.onended=done;a.onpause=done;try{await a.play()}catch(e){done();toast('Không phát được bản ghi.')}
+}
+$('sPlay').onclick=()=>listen();$('sRec').onclick=sayIt;$('sCmp').onclick=compareAB;$('sMine').onclick=playMine;
+$('sLoop').onclick=()=>{loop=!loop;$('sLoop').classList.toggle('on',loop);$('sLoop').setAttribute('aria-pressed',loop);if(loop&&busy===null&&!inLoop)listen()};
+$('sHide').onclick=()=>{hide=!hide;$('sHide').classList.toggle('on',hide);$('sHide').setAttribute('aria-pressed',hide);renderLine()};
+
+/* ---------- navigation & render ---------- */
+function go(i,play){if(!segs.length)return;stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.last=ci;saveV();newSentence();if(play)setTimeout(()=>mode==='D'?$('dPlay').click():listen(),150)}
+function newSentence(){repDone=0;plays=0;checked=false;shown=false;dTries=[];dHints=new Set();dLast='';dLastR=null;$('dIn').value='';$('dRes').innerHTML='';$('sRes').innerHTML='';$('heard').textContent='';$('dCnt').textContent='0';updRecBtns();render()}
+function renderHd(){const s=segs[ci];$('pos').textContent=s?`Câu ${ci+1}/${segs.length} · ${tfmt(s.start)}`:vid?'Video này chưa có transcript':'Chưa chọn video';const b=s&&(mode==='D'?V.d:V.s)[key(ci)];$('best').textContent=b!=null?'Điểm tốt nhất '+b+'%':''}
+function renderLine(){const s=segs[ci];$('sLine').textContent=s?s.text:'';$('sLine').classList.toggle('blur',hide)}
+function renderList(){
+  const has=segs.length>0;$('segs').hidden=!has;$('listHd').hidden=!has;
+  if(!has){$('segs').innerHTML='';return}
+  const sc=mode==='D'?V.d:V.s;
+  $('segs').innerHTML=segs.map((s,i)=>{const v=sc[key(i)],h=mode==='D'&&V.d[key(i)]==null&&!(i===ci&&checked);
+    return `<li class="seg ${i===ci?'cur':''}" data-i="${i}" tabindex="0"><span class="t">${tfmt(s.start)}</span><span class="x ${h?'hide':''}" ${h?'aria-label="Câu chưa chép"':''}>${esc(s.text)}</span><span class="p ${v>=80?'ok':''}">${v!=null?v+'%':''}</span></li>`}).join('');
+  const n=segs.filter((s,i)=>sc[key(i)]!=null).length;$('vStat').textContent=`${n}/${segs.length} câu đã ${mode==='D'?'chép':'nói'}`;
+  const el=$('segs').children[ci],L=$('segs');if(el){const top=el.offsetTop-L.offsetTop;if(top<L.scrollTop||top>L.scrollTop+L.clientHeight-60)L.scrollTop=top-L.clientHeight/3}
+}
+let covered=LS.get('studio:cover',true);
+$('cover').onclick=()=>{covered=false;LS.set('studio:cover',false);render()};
+function render(){
+  $('cover').hidden=!(mode==='D'&&covered&&vid);$('coverT').textContent=covered?'Hiện video':'Che video';
+  $('mD').setAttribute('aria-selected',mode==='D');$('mS').setAttribute('aria-selected',mode==='S');const pasting=!!vid&&(!segs.length||$('paste').dataset.edit==='1');$('paste').hidden=!pasting;$('vD').hidden=pasting||mode!=='D';$('vS').hidden=pasting||mode!=='S';
+  const none=!segs.length;['dPlay','dSlow','dChk','dHint','dShow','dPrev','dNext','sPlay','sRec','sPrev','sNext','sLoop','sHide','sAuto'].forEach(id=>$(id).disabled=none);$('dIn').disabled=none;
+  $('rate').textContent=rate+'×';renderHd();renderLine();renderList();
+}
+$('coverT').onclick=()=>{covered=!covered;LS.set('studio:cover',covered);render()};
+$('mD').onclick=()=>{stopAuto();stopReview();mode='D';LS.set('studio:mode',mode);stopAll();newSentence()};
+$('mS').onclick=()=>{mode='S';LS.set('studio:mode',mode);stopAll();newSentence()};
+$('dPrev').onclick=$('sPrev').onclick=()=>{stopAuto();stopReview();go(ci-1,true)};$('dNext').onclick=$('sNext').onclick=()=>{stopAuto();stopReview();go(ci+1,true)};
+$('segs').onclick=e=>{const li=e.target.closest('.seg');if(li){stopAuto();stopReview();go(+li.dataset.i,true)}};
+$('segs').onkeydown=e=>{if(e.key==='Enter'){const li=e.target.closest('.seg');if(li)go(+li.dataset.i,true)}};
+$('rate').onclick=()=>{rate=RATES[(RATES.indexOf(rate)+1)%RATES.length];LS.set('studio:rate',rate);try{player&&player.setPlaybackRate(rate)}catch(e){}render()};
+
+/* ---------- transcript & library ---------- */
+$('trOk').onclick=()=>{if(!V)return;const p=parseTranscript($('trIn').value);if(!p.length){toast('Không thấy mốc thời gian. Hãy copy cả cột thời gian trong khung transcript của YouTube.');return}
+  V.raw=$('trIn').value;ci=0;V.last=0;buildSegs();saveV();$('paste').dataset.edit='';$('trCancel').hidden=true;newSentence();toast('Đã chia thành '+segs.length+' câu')};
+$('trEdit').onclick=()=>{stopAll();$('trIn').value=V.raw||'';$('paste').dataset.edit='1';$('trCancel').hidden=false;render();$('trIn').focus();$('paste').scrollIntoView({block:'nearest'})};
+$('trCancel').onclick=()=>{$('paste').dataset.edit='';$('trCancel').hidden=true;render()};
+function renderLib(){
+  const rec=LS.get('studio:recent',[]).filter(id=>!LIB.some(x=>x[0]===id)).map(id=>[id,(LS.get(vKey(id),{}).title)||id,'Đã mở']);
+  $('lib').innerHTML=[...rec,...LIB].map(([id,t,tag])=>{const v=LS.get(vKey(id),null),n=v?Object.keys(v.d||{}).length+Object.keys(v.s||{}).length:0;return `<button class="card" data-id="${esc(id)}"><b>${esc(t)}</b><span>${esc(tag)}${v&&v.raw?' · có transcript':''}${n?' · '+n+' lượt luyện':''}</span></button>`}).join('');
+}
+$('libBtn').onclick=()=>{const o=$('libBox').hidden;$('libBox').hidden=!o;$('libBtn').setAttribute('aria-expanded',o);if(o)renderLib()};
+$('lib').onclick=e=>{const c=e.target.closest('.card');if(c)openVideo(c.dataset.id)};
+$('loadF').onsubmit=e=>{e.preventDefault();openVideo(parseId($('url').value))};
+
+/* ---------- "Lấy transcript" bookmarklet ----------
+   Runs on the YouTube watch page the user is viewing. It opens the page's own
+   "Show transcript" panel, reads the lines shown there (same text as copying by hand)
+   and sends them to this app with postMessage. */
+function grabTranscript(STUDIO){
+  const id=new URLSearchParams(location.search).get('v');
+  if(!/(^|\.)youtube\.com$/.test(location.hostname)||!id){alert('Shadow Studio: hãy mở một video trên YouTube rồi bấm nút này.');return}
+  // open the app window right away, while Chrome still counts this as the user's click (otherwise the pop-up is blocked)
+  const ORIGIN=new URL(STUDIO).origin;
+  const w=window.open(STUDIO+'#'+id,'shadowstudio');
+  if(!w){alert('Shadow Studio: Chrome đã chặn cửa sổ mới. Cho phép pop-up cho youtube.com rồi bấm lại.');return}
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const read=()=>{
+    const rows=[...document.querySelectorAll('transcript-segment-view-model, ytd-transcript-segment-renderer')];
+    const out=[];for(const r of rows){
+      const ts=r.querySelector('.segment-timestamp, [class*="Timestamp"]:not([class*="A11y"])'),tx=r.querySelector('.segment-text, .ytAttributedStringHost, [role="text"]');
+      const t=ts&&ts.textContent.trim(),x=tx&&tx.textContent.replace(/\s+/g,' ').trim();
+      if(t&&x&&/^\d+(:\d\d)+$/.test(t))out.push(t+'\n'+x)}
+    return out.join('\n');
+  };
+  (async()=>{
+    let t=read();
+    if(!t){
+      const ex=document.querySelector('#description-inline-expander #expand, tp-yt-paper-button#expand');if(ex)ex.click();await sleep(500);
+      const btn=document.querySelector('ytd-video-description-transcript-section-renderer button')||[...document.querySelectorAll('button')].find(b=>/^(show transcript|hiện bản chép lời)$/i.test((b.getAttribute('aria-label')||b.textContent||'').trim()));
+      if(!btn){alert('Shadow Studio: video này không có transcript trên YouTube. Hãy chọn video khác.');window.focus();return}
+      btn.click();
+      for(let k=0;k<40&&!(t=read());k++)await sleep(250);
+      await sleep(300);t=read();
+    }
+    if(!t){alert('Shadow Studio: không đọc được transcript. Thử tải lại trang YouTube rồi bấm lại.');return}
+    const msg={type:'shadow-studio-transcript',id,title:document.title.replace(/^\(\d+\)\s*/,'').replace(/ - YouTube$/,''),text:t};
+    let ok=false;const on=e=>{if(e.source===w&&e.data==='shadow-studio-ack')ok=true};addEventListener('message',on);
+    for(let k=0;k<80&&!ok;k++){try{w.postMessage(msg,ORIGIN)}catch(e){}await sleep(250)}
+    removeEventListener('message',on);
+    if(!ok)alert('Shadow Studio: không gửi được transcript. Kiểm tra trang '+STUDIO+' còn mở được.');
+  })();
+}
+$('bm').href='javascript:'+encodeURIComponent('('+grabTranscript.toString()+')('+JSON.stringify(location.origin+location.pathname)+')');
+$('bm').onclick=e=>{e.preventDefault();toast('Kéo nút này lên thanh dấu trang, rồi bấm nó trên trang video YouTube.')};
+let lastGrab='';
+addEventListener('message',e=>{
+  if(!/^https:\/\/(www\.|m\.)?youtube\.com$/.test(e.origin))return;
+  const d=e.data;if(!d||d.type!=='shadow-studio-transcript'||!/^[\w-]{11}$/.test(d.id)||typeof d.text!=='string'||d.text.length>3e6)return;
+  try{e.source.postMessage('shadow-studio-ack',e.origin)}catch(x){}
+  const sig=d.id+':'+d.text.length;if(sig===lastGrab)return;lastGrab=sig;
+  applyTranscript(d.id,d.text,d.title);
+});
+function applyTranscript(id,text,title){
+  if(!parseTranscript(text).length){toast('Transcript nhận được không có mốc thời gian.');return false}
+  if(vid!==id)openVideo(id,true);
+  V.raw=text;if(typeof title==='string'&&title)V.title=title.slice(0,200);ci=0;V.last=0;buildSegs();saveV();
+  $('paste').dataset.edit='';$('trCancel').hidden=true;$('autoBox').hidden=true;newSentence();toast('Đã lấy transcript: '+segs.length+' câu');return true;
+}
+
+/* ---------- automatic transcript (Shadow Studio extension, see extension/) ---------- */
+let hasExt=document.documentElement.dataset.ssExt==='1',autoWant=null;
+function autoFetch(id){
+  if(!hasExt||!id)return;autoWant=id;
+  $('autoBox').hidden=false;$('autoRetry').hidden=true;$('autoSt').textContent='⏳ Đang tự lấy transcript từ YouTube…';$('quick').hidden=true;
+  window.postMessage({type:'ss-ext-get',id},location.origin);
+  clearTimeout(autoFetch.t);autoFetch.t=setTimeout(()=>{if(autoWant===id&&vid===id&&!V.raw){autoWant=null;$('autoSt').textContent='⚠ Lấy transcript quá lâu. Bạn có thể thử lại hoặc dán tay bên dưới.';$('autoRetry').hidden=false}},75000);
+}
+addEventListener('message',e=>{
+  if(e.source!==window||!e.data)return;const d=e.data;
+  if(d.type==='ss-ext-ready'&&!hasExt){hasExt=true;$('quick').hidden=true;if(vid&&V&&!V.raw)autoFetch(vid)}
+  if(d.type!=='ss-ext-result'||d.id!==autoWant)return;
+  autoWant=null;clearTimeout(autoFetch.t);
+  if(d.text&&vid===d.id&&applyTranscript(d.id,d.text,d.title))return;
+  if(vid!==d.id)return;
+  $('autoSt').textContent='⚠ '+(d.error||'Không lấy được transcript.')+' Bạn có thể dán tay bên dưới.';$('autoRetry').hidden=false;
+});
+$('autoRetry').onclick=()=>autoFetch(vid);
+if(hasExt)$('quick').hidden=true;
+
+/* ---------- keys ---------- */
+// A mouse click must not leave focus on the button, or Space would press it again instead of playing the sentence.
+document.addEventListener('mousedown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.lib'))e.preventDefault()});
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const t=e.target,typing=t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/^(checkbox|radio|button)$/.test(t.type));
+  if(e.key==='Escape'&&e.target.id==='dIn'){e.preventDefault();(e.shiftKey?$('dSlow'):$('dPlay')).click();return}
+  if(e.key==='Tab'&&!e.shiftKey&&e.target.id==='dIn'&&!checked&&segs.length){e.preventDefault();$('dHint').click();return}
+  if(typing)return;
+  const k=e.key.toLowerCase();
+  if(!segs.length||!$('paste').hidden)return;
+  if(k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();(mode==='D'?$('dPlay'):$('sPlay')).click()}
+  else if(k==='arrowleft'){e.preventDefault();stopAuto();go(ci-1,true)}else if(k==='arrowright'){e.preventDefault();stopAuto();go(ci+1,true)}
+  else if(k==='r'&&mode==='S'){$('sRec').click()}
+  else if(k==='p'&&mode==='S'){playMine()}
+});
+$('dIn').placeholder='Gõ lại câu bạn vừa nghe… (Esc: nghe lại · Shift+Esc: nghe chậm · Tab: gợi ý 1 từ)';
+if(navigator.brave)$('micNote').textContent=' · Brave không chấm điểm giọng nói được (vẫn ghi âm và nghe lại được). Muốn chấm điểm, dùng Chrome hoặc Edge.';
+else if(!SR)$('micNote').textContent=' · Trình duyệt này không chấm điểm giọng nói được, hãy dùng Chrome hoặc Edge.';
+if(!navigator.mediaDevices||!window.MediaRecorder)$('micNote').textContent=' · Trình duyệt này không ghi âm được.';
+
+/* ---------- microphone warning (stays visible, unlike a toast) ---------- */
+const inClaude=/\bClaude\//.test(navigator.userAgent);
+function micWarn(kind){
+  const el=$('micWarn'),url=location.origin+location.pathname;
+  if(!kind){el.hidden=true;return}
+  el.innerHTML=inClaude
+    ?`🎙 Khung trình duyệt trong app Claude không cho dùng micro, nên không ghi âm được ở đây. Mở Shadow Studio bằng Brave (hoặc Chrome): <code>${esc(url)}</code>`
+    :kind==='denied'
+    ?`🎙 Micro đang bị chặn cho trang này. Bấm biểu tượng bên trái thanh địa chỉ (ổ khoá / cài đặt trang), chọn <b>Microphone: Allow</b>, rồi tải lại trang.`
+    :`🎙 Không mở được micro. Kiểm tra micro đã cắm, không bị app khác dùng, và macOS đã cho trình duyệt dùng micro (System Settings → Privacy & Security → Microphone).`;
+  el.hidden=false;
+}
+if(inClaude)micWarn('denied');
+else if(navigator.permissions)navigator.permissions.query({name:'microphone'}).then(p=>{const f=()=>micWarn(p.state==='denied'?'denied':'');f();p.onchange=f}).catch(()=>{});
+
+/* ---------- boot ---------- */
+const h=location.hash.slice(1);
+if(/^[\w-]{11}$/.test(h))openVideo(h);else{const r=LS.get('studio:recent',[]);if(r[0])openVideo(r[0]);else{$('libBox').hidden=false;$('libBtn').setAttribute('aria-expanded','true');renderLib();render()}}
+}
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body></html>

@@ -1,0 +1,61 @@
+# Shadow Studio
+
+English dictation and shadowing practice.
+
+- `index.html`: **Shadow Studio**. Shadow any YouTube video sentence by sentence. Needs https or `localhost`, because YouTube embeds and the microphone require it.
+- The **Dictation & Shadowing 30-day** artifact (https://claude.ai/artifact/GF3xxZvU4scS52LqaE7LDv) is a separate claude.ai artifact; its source is not in this repo.
+
+## Run
+
+Online: **https://nguyen187.github.io/shadow-studio/**
+
+Or locally:
+
+```bash
+python3 serve.py
+```
+
+Then open http://localhost:8940. Use Chrome or Edge for speech scoring (it uses the browser's speech recognition). Progress is saved per address, so the online site and localhost keep separate progress.
+
+## How to use Shadow Studio
+
+Two modes only.
+
+1. Paste a YouTube link, or pick one from **Video gợi ý**.
+2. Add the transcript once per video. The app cuts it into short chunks (about 7 words, at most ~14), splitting at full stops, then at commas or before linking words, and remembers it. Inside one YouTube transcript line the timing is estimated, so a chunk can start or end a fraction of a second off.
+   - **Automatic (recommended):** install the extension in `extension/` once (see below). Then every time you open a video without a transcript, the app gets it by itself in about 8 seconds: the extension opens the video in a hidden, muted YouTube tab, reads its **Show transcript** panel and closes the tab.
+   - **Bookmark:** drag the **⚡ Lấy transcript** button (shown in the transcript box) to Chrome's bookmarks bar once. Then, on any YouTube video page, click that bookmark. It opens the video's own **Show transcript** panel, reads the timestamped lines and sends them to Shadow Studio, which opens in a new tab. Allow pop-ups for youtube.com if Chrome asks. Videos without a transcript on YouTube can't be used.
+   - **By hand:** on YouTube, open the description, click **Show transcript**, copy the whole panel (with timestamps) and paste it into the box. `.srt` and `.vtt` text also works.
+   - The bookmark points at the address you dragged it from (for example `http://localhost:8940` or the GitHub Pages site), so keep using that same address. If YouTube changes its page layout, the bookmark may stop working; pasting by hand still works.
+3. **Nghe chép** (dictation):
+   - The video is covered so you only hear it (YouTube captions can't be turned off reliably).
+   - `Space` or `Esc` plays the sentence, **Nghe chậm** plays it slower.
+   - Type what you heard and press `Enter`. Words you got right show; wrong or missing ones stay hidden except their first letter (red: wrong or missing, orange: close, struck through: extra). After a wrong check the sentence plays again by itself (slower from the 3rd try). `Esc` replays, `Shift`+`Esc` replays slowly, `Tab` reveals one word. Fix it and press `Enter` again.
+   - **Gợi ý 1 từ** reveals the next word you're missing. Press `Enter` without changing anything, or **Xem đáp án**, to see the answer. Once the sentence is done, `Enter` moves on.
+   - The saved score is your first try. Seeing the answer before any try saves no score.
+4. **Nói đuổi** (shadowing):
+   - **Nghe** plays the sentence. **Nói theo** (`R`) plays it, records you repeating it, and scores what speech recognition heard.
+   - **Nói theo** first asks for the microphone, then plays the sentence (the button shows **Huỷ** to cancel), then records with a countdown. Press `R` to stop early.
+   - Tick **Nói cùng lúc** to speak along with the video instead (wear headphones).
+   - **▶ Luyện tự động** runs the whole drill hands-free: play the sentence → record you → score → after 3 seconds, the next sentence. Pick how many times to say each sentence (1–10) next to it. `Space` (or **⏸ Tạm dừng**) pauses and keeps your place; `Space` again resumes from the same sentence and repeat (whatever was playing or recording then is redone). **■ Dừng luyện tự động** or picking another sentence stops the run. Tick **nghe lại giọng mình sau khi chấm** to hear your recording right after each score.
+   - **🔁 Nghe lại cả buổi** plays every sentence you recorded, in order: the original, then you. It starts by itself when an automatic run reaches the end of the video, unless you untick **tự nghe lại cả buổi khi xong**. `Space` stops it.
+   - **↺ Làm lại từ đầu** clears this video's shadowing scores and recordings and goes back to sentence 1. The transcript and dictation scores stay.
+   - **▶ Nghe lại bản ghi** (`P`) plays back your last recording of this sentence; press again to stop.
+   - **Mẫu → Bạn** plays the original, then your recording. **Lặp câu** and **Ẩn chữ** help with harder sentences.
+
+### Install the extension (Brave, Chrome or Edge)
+
+1. Open `brave://extensions` (or `chrome://extensions`, `edge://extensions`).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and choose the `shadow-studio/extension` folder.
+4. Reload Shadow Studio. A box saying "Đang tự lấy transcript…" appears when you open a video without one.
+
+The extension only runs on `localhost`, `127.0.0.1` and `nguyen187.github.io` pages and only reads `www.youtube.com`. Videos with no transcript on YouTube show an error, and you can still paste by hand.
+
+Brave can record and play back your voice, but it has no speech recognition, so shadowing scores need Chrome or Edge.
+
+`←` `→` change sentence. The speed button cycles through 0.5×, 0.75×, 1× and 1.25×.
+
+## Data
+
+Everything stays in the browser's localStorage: the transcript and best score per sentence for each video, and practice minutes per day. Recordings are saved in the browser's IndexedDB, so they survive a reload; **↺ Làm lại từ đầu** deletes them for that video. **Nghe lại cả buổi** plays every saved recording of the video, including ones from earlier days.
