@@ -153,7 +153,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
         <div class="res" id="sRes" aria-live="polite"></div>
       </div>
 
-      <p class="hint" style="margin:10px 0 0">Tốc độ: <button class="btn" id="rate" style="min-height:32px;padding:0 10px">1×</button> · <kbd>←</kbd><kbd>→</kbd> đổi câu<span id="micNote"></span></p>
+      <p class="hint" style="margin:10px 0 0">Tốc độ: <button class="btn" id="rate" style="min-height:32px;padding:0 10px">1×</button> · Phát thêm cuối câu: <select id="tail" class="reps" aria-label="Phát thêm sau cuối mỗi câu"><option value="0">0 giây</option><option value="0.5">0,5 giây</option><option value="1">1 giây</option><option value="1.5">1,5 giây</option><option value="2">2 giây</option><option value="3">3 giây</option></select> · <kbd>←</kbd><kbd>→</kbd> đổi câu<span id="micNote"></span></p>
     </div>
   </section>
 
@@ -284,7 +284,7 @@ const CONJ=new Set(['and','but','so','because','or','that','which','who','when',
 function chunkify(rows,MAX=12){
   const W=[],spanEnd=[];
   rows.forEach((r,ri)=>{
-    const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+0.6:r.end;spanEnd[ri]=end;   // timestamps are floored: speech runs a bit past the next stamp
+    const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+0.9:r.end;spanEnd[ri]=end;   // timestamps are floored: speech runs a bit past the next stamp
     const ws=r.text.split(' ').filter(Boolean);
     const wt=w=>w.length+1+(/[,;:—–]$/.test(w)?3:0)+(/[.!?…]["'”’)\]]*$/.test(w)?6:0);
     const t0=r.start+Math.min(0.4,(end-r.start)/4),L=ws.reduce((a,w)=>a+wt(w),0),d=Math.max(0.5,end-t0);let acc=0;
@@ -310,11 +310,12 @@ function chunkify(rows,MAX=12){
     if(c.length<=2&&out[i+1]&&out[i+1].length+c.length<=MAX+2){out[i+1]=[...c,...out[i+1]];continue}
     res.push(c)}
   return res.map(c=>{const a=c[0],z=c[c.length-1];
-    return{start:Math.max(0,a.first?rows[a.row].start-0.1:a.t-0.3),end:z.last?spanEnd[z.row]:z.e+1.0,text:c.map(x=>x.w).join(' ')}});
+    return{start:Math.max(0,a.first?rows[a.row].start-0.1:a.t-0.3),end:z.last?spanEnd[z.row]:z.e+1.3,text:c.map(x=>x.w).join(' ')}});
 }
 
 /* ---------- state ---------- */
 let player=null,ready=false,vid=null,V=null,segs=[],ci=0,mode=LS.get('studio:mode','D'),loop=false,hide=false,busy=null,tick=null,plays=0,checked=false,shown=false;
+const tailSec=()=>+($('tail')&&$('tail').value)||0;
 const RATES=[0.5,0.75,1,1.25];let rate=LS.get('studio:rate',1);
 const recs={};
 /* Recordings are also kept in IndexedDB (key "video|sentence start"), so they survive a reload. */
@@ -375,7 +376,7 @@ function halt(){clearInterval(tick);if(pend){const p=pend;pend=null;p(false)}}
 const adj=i=>(V&&V.adj&&V.adj[key(i)])||[0,0];
 function playSeg(i=ci,r=rate){
   const s0=segs[i];if(!s0||!player||!player.seekTo)return Promise.resolve(false);
-  const [da,db]=adj(i),s={start:Math.max(0,s0.start+da),end:s0.end+db};
+  const [da,db]=adj(i),s={start:Math.max(0,s0.start+da),end:s0.end+db+tailSec()};
   halt();busy=i;player.setPlaybackRate(r);player.seekTo(s.start,true);player.playVideo();
   const t0=Date.now(),lim=(s.end-s.start)/r*1000+8000;let seen=false;
   return new Promise(res=>{pend=res;tick=setInterval(()=>{
@@ -654,6 +655,8 @@ $('mS').onclick=()=>{mode='S';LS.set('studio:mode',mode);stopAll();newSentence()
 $('dPrev').onclick=$('sPrev').onclick=()=>{stopAuto();stopReview();go(ci-1,true)};$('dNext').onclick=$('sNext').onclick=()=>{stopAuto();stopReview();go(ci+1,true)};
 $('segs').onclick=e=>{const li=e.target.closest('.seg');if(li){stopAuto();stopReview();go(+li.dataset.i,true)}};
 $('segs').onkeydown=e=>{if(e.key==='Enter'){const li=e.target.closest('.seg');if(li)go(+li.dataset.i,true)}};
+$('tail').value=String(LS.get('studio:tail',0.5));if(!$('tail').value)$('tail').value='0.5';
+$('tail').onchange=()=>{LS.set('studio:tail',tailSec());$('tail').blur();if(segs[ci]){stopAuto();stopReview();stopAll();playSeg(ci)}};
 $('rate').onclick=()=>{rate=RATES[(RATES.indexOf(rate)+1)%RATES.length];LS.set('studio:rate',rate);try{player&&player.setPlaybackRate(rate)}catch(e){}render()};
 
 /* ---------- transcript & library ---------- */
