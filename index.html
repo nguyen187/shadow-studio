@@ -47,6 +47,7 @@ h1 i{font-style:normal;color:var(--or)}
 .modes button{min-height:48px;border:0;border-radius:9px;background:none;color:var(--ink);font:700 16px Inter,sans-serif;cursor:pointer}
 .modes button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .desk{background:var(--pan);border:1px solid var(--ln);border-radius:14px;padding:16px}
+.trim{display:inline-flex;align-items:center;gap:3px}.trim button{min-width:26px;min-height:26px;border:1px solid var(--ln);border-radius:6px;background:var(--pan);color:var(--ink);cursor:pointer;font:inherit;padding:0 4px}.trim #trimV{margin-left:4px;color:var(--or)}
 .hd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-bottom:8px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .line{font:600 clamp(20px,2.3vw,26px)/1.4 Inter,sans-serif;letter-spacing:-.01em;margin:4px 0}
@@ -104,7 +105,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
     </div>
 
     <div class="desk">
-      <div class="hd"><span id="pos">Chưa có câu</span><span id="best"></span></div>
+      <div class="hd"><span id="pos">Chưa có câu</span><span class="trim" id="trim" hidden title="Câu bị cắt thiếu hoặc thừa chữ? Chỉnh đầu/cuối câu, mỗi lần 0,5 giây">Đầu câu <button data-t="0,-1" aria-label="Bắt đầu sớm hơn 0,5 giây">◂</button><button data-t="0,1" aria-label="Bắt đầu muộn hơn 0,5 giây">▸</button> · Cuối câu <button data-t="1,-1" aria-label="Kết thúc sớm hơn 0,5 giây">◂</button><button data-t="1,1" aria-label="Kết thúc muộn hơn 0,5 giây">▸</button><span id="trimV"></span></span><span id="best"></span></div>
 
       <div class="paste" id="paste" hidden>
         <h2 style="font-size:20px">Thêm transcript cho video này</h2>
@@ -275,14 +276,20 @@ function parseTranscript(raw){
   res.forEach((s,i)=>{const cap=s.start+Math.max(4,s.text.split(' ').length*0.55+2);s.end=i<res.length-1?Math.min(res[i+1].start,cap):cap});
   return res;
 }
-/* Cut the transcript into short practice chunks (≤ ~12 words). YouTube rows are ~8 s and don't follow sentences,
-   so: spread each row's words over its time (by characters), split at . ! ?, then split long sentences at a
-   comma or before a linking word. Times inside a row are estimates, so each chunk gets a little padding. */
+/* Cut the transcript into short practice chunks (≤ ~12 words).
+   YouTube gives one timestamp per transcript line (whole seconds, ~8 s apart). Those line starts are the only real
+   times, so chunks prefer to break there. Inside a line, word times are estimated from its length (with extra
+   time for commas and full stops), so a break there gets wider padding. Each sentence can also be nudged by hand. */
 const CONJ=new Set(['and','but','so','because','or','that','which','who','when','where','if','then','while','although','though','until','before','after']);
 function chunkify(rows,MAX=12){
-  const W=[];
-  for(const r of rows){const ws=r.text.split(' ').filter(Boolean),L=ws.reduce((a,w)=>a+w.length+1,0),d=Math.max(0.5,r.end-r.start);let acc=0;
-    for(const w of ws){const t=r.start+d*acc/L;acc+=w.length+1;W.push({w,t,e:r.start+d*acc/L})}}
+  const W=[],spanEnd=[];
+  rows.forEach((r,ri)=>{
+    const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+0.4:r.end;spanEnd[ri]=end;   // timestamps are floored: speech runs a bit past the next stamp
+    const ws=r.text.split(' ').filter(Boolean);
+    const wt=w=>w.length+1+(/[,;:—–]$/.test(w)?3:0)+(/[.!?…]["'”’)\]]*$/.test(w)?6:0);
+    const L=ws.reduce((a,w)=>a+wt(w),0),d=Math.max(0.5,end-r.start);let acc=0;
+    ws.forEach((w,k)=>{const t=r.start+d*acc/L;acc+=wt(w);W.push({w,t,e:r.start+d*acc/L,row:ri,first:k===0,last:k===ws.length-1})});
+  });
   const sents=[];let cur=[];
   for(const x of W){cur.push(x);if(/[.!?…]["'”’)\]]*$/.test(x.w)&&!/^(mr|mrs|ms|dr|st)\.$/i.test(x.w)){sents.push(cur);cur=[]}}
   if(cur.length)sents.push(cur);
@@ -292,18 +299,18 @@ function chunkify(rows,MAX=12){
       const target=Math.ceil(s.length/Math.ceil(s.length/MAX));let best=target,bs=-1e9;
       for(let k=3;k<=Math.min(MAX,s.length-3);k++){
         const prev=s[k-1].w,next=s[k].w.toLowerCase().replace(/[^a-z']/g,'');
-        const sc=(/[,;:—–]$/.test(prev)?3:CONJ.has(next)?2:0)-Math.abs(k-target)*0.35;
+        const sc=(s[k].first?2.5:0)+(/[,;:—–]$/.test(prev)?3:CONJ.has(next)?2:0)-Math.abs(k-target)*0.35;
         if(sc>bs){bs=sc;best=k}}
       out.push(s.slice(0,best));s=s.slice(best)}
     if(s.length)out.push(s)};
   sents.forEach(split);
-  // fold 1–2 word bits ("Exactly.", "been?") into a neighbour when it still fits
   const res=[];
   for(let i=0;i<out.length;i++){const c=out[i];
     if(c.length<=2&&res.length&&res[res.length-1].length+c.length<=MAX+2){res[res.length-1].push(...c);continue}
     if(c.length<=2&&out[i+1]&&out[i+1].length+c.length<=MAX+2){out[i+1]=[...c,...out[i+1]];continue}
     res.push(c)}
-  return res.map(c=>({start:Math.max(0,c[0].t-0.25),end:c[c.length-1].e+0.35,text:c.map(x=>x.w).join(' ')}));
+  return res.map(c=>{const a=c[0],z=c[c.length-1];
+    return{start:Math.max(0,a.first?rows[a.row].start-0.1:a.t-0.4),end:z.last?spanEnd[z.row]:z.e+0.5,text:c.map(x=>x.w).join(' ')}});
 }
 
 /* ---------- state ---------- */
@@ -365,8 +372,10 @@ function halt(){clearInterval(tick);if(pend){const p=pend;pend=null;p(false)}}
 /* Plays one sentence. Resolves true when it reached the end, false when stopped.
    The end check only counts once the player reports a time inside the sentence:
    right after seekTo, getCurrentTime can still return the old position. */
+const adj=i=>(V&&V.adj&&V.adj[key(i)])||[0,0];
 function playSeg(i=ci,r=rate){
-  const s=segs[i];if(!s||!player||!player.seekTo)return Promise.resolve(false);
+  const s0=segs[i];if(!s0||!player||!player.seekTo)return Promise.resolve(false);
+  const [da,db]=adj(i),s={start:Math.max(0,s0.start+da),end:s0.end+db};
   halt();busy=i;player.setPlaybackRate(r);player.seekTo(s.start,true);player.playVideo();
   const t0=Date.now(),lim=(s.end-s.start)/r*1000+8000;let seen=false;
   return new Promise(res=>{pend=res;tick=setInterval(()=>{
@@ -583,6 +592,9 @@ async function reviewAll(){
 }
 function stopReview(){if(!reviewOn)return;setReviewUI(false);stopAll();$('heard').classList.remove('live');$('heard').textContent='Đã dừng nghe lại.'}
 $('sReview').onclick=reviewAll;
+$('trim').onclick=e=>{const b=e.target.closest('button');if(!b||!segs[ci])return;const [w,d]=b.dataset.t.split(',').map(Number);
+  V.adj=V.adj||{};const v=[...adj(ci)];v[w]=Math.round((v[w]+d*0.5)*10)/10;if(!v[0]&&!v[1])delete V.adj[key(ci)];else V.adj[key(ci)]=v;saveV();renderHd();
+  stopAuto();stopReview();stopAll();playSeg(ci)};
 // Reset the shadowing lesson of this video: scores, recordings, back to sentence 1.
 $('sReset').onclick=()=>{if(!vid||!segs.length)return;
   if(!confirm('Làm lại bài Nói đuổi từ đầu? Điểm và bản ghi của video này sẽ bị xoá (bài Nghe chép giữ nguyên).'))return;
@@ -605,7 +617,7 @@ $('sHide').onclick=()=>{hide=!hide;$('sHide').classList.toggle('on',hide);$('sHi
 /* ---------- navigation & render ---------- */
 function go(i,play){if(!segs.length)return;stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.last=ci;saveV();newSentence();if(play)setTimeout(()=>mode==='D'?$('dPlay').click():listen(),150)}
 function newSentence(){repDone=0;plays=0;checked=false;shown=false;dTries=[];dHints=new Set();dLast='';dLastR=null;$('dIn').value='';$('dRes').innerHTML='';$('sRes').innerHTML='';$('heard').textContent='';$('dCnt').textContent='0';updRecBtns();render()}
-function renderHd(){const s=segs[ci];$('pos').textContent=s?`Câu ${ci+1}/${segs.length} · ${tfmt(s.start)}`:vid?'Video này chưa có transcript':'Chưa chọn video';const b=s&&(mode==='D'?V.d:V.s)[key(ci)];$('best').textContent=b!=null?'Điểm tốt nhất '+b+'%':''}
+function renderHd(){const s=segs[ci];$('trim').hidden=!s;if(s){const [a,b]=adj(ci);$('trimV').textContent=a||b?`(${a>0?'+':''}${a}s / ${b>0?'+':''}${b}s)`:''}$('pos').textContent=s?`Câu ${ci+1}/${segs.length} · ${tfmt(s.start)}`:vid?'Video này chưa có transcript':'Chưa chọn video';const b=s&&(mode==='D'?V.d:V.s)[key(ci)];$('best').textContent=b!=null?'Điểm tốt nhất '+b+'%':''}
 function renderLine(){const s=segs[ci];$('sLine').textContent=s?s.text:'';$('sLine').classList.toggle('blur',hide)}
 function renderList(){
   const has=segs.length>0;$('segs').hidden=!has;$('listHd').hidden=!has;
