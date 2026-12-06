@@ -284,11 +284,11 @@ const CONJ=new Set(['and','but','so','because','or','that','which','who','when',
 function chunkify(rows,MAX=12){
   const W=[],spanEnd=[];
   rows.forEach((r,ri)=>{
-    const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+0.4:r.end;spanEnd[ri]=end;   // timestamps are floored: speech runs a bit past the next stamp
+    const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+0.6:r.end;spanEnd[ri]=end;   // timestamps are floored: speech runs a bit past the next stamp
     const ws=r.text.split(' ').filter(Boolean);
     const wt=w=>w.length+1+(/[,;:—–]$/.test(w)?3:0)+(/[.!?…]["'”’)\]]*$/.test(w)?6:0);
-    const L=ws.reduce((a,w)=>a+wt(w),0),d=Math.max(0.5,end-r.start);let acc=0;
-    ws.forEach((w,k)=>{const t=r.start+d*acc/L;acc+=wt(w);W.push({w,t,e:r.start+d*acc/L,row:ri,first:k===0,last:k===ws.length-1})});
+    const t0=r.start+Math.min(0.4,(end-r.start)/4),L=ws.reduce((a,w)=>a+wt(w),0),d=Math.max(0.5,end-t0);let acc=0;
+    ws.forEach((w,k)=>{const t=t0+d*acc/L;acc+=wt(w);W.push({w,t,e:t0+d*acc/L,row:ri,first:k===0,last:k===ws.length-1})});
   });
   const sents=[];let cur=[];
   for(const x of W){cur.push(x);if(/[.!?…]["'”’)\]]*$/.test(x.w)&&!/^(mr|mrs|ms|dr|st)\.$/i.test(x.w)){sents.push(cur);cur=[]}}
@@ -310,7 +310,7 @@ function chunkify(rows,MAX=12){
     if(c.length<=2&&out[i+1]&&out[i+1].length+c.length<=MAX+2){out[i+1]=[...c,...out[i+1]];continue}
     res.push(c)}
   return res.map(c=>{const a=c[0],z=c[c.length-1];
-    return{start:Math.max(0,a.first?rows[a.row].start-0.1:a.t-0.4),end:z.last?spanEnd[z.row]:z.e+0.5,text:c.map(x=>x.w).join(' ')}});
+    return{start:Math.max(0,a.first?rows[a.row].start-0.1:a.t-0.3),end:z.last?spanEnd[z.row]:z.e+1.0,text:c.map(x=>x.w).join(' ')}});
 }
 
 /* ---------- state ---------- */
@@ -394,6 +394,18 @@ async function listen(slow){
 function stopAll(){clearTimeout(autoT);autoT=0;busy=null;lgen++;inLoop=false;saying=false;halt();if(abAudio){abAudio.pause();abAudio=null}try{player&&player.pauseVideo&&player.pauseVideo()}catch(e){}stopRec(true)}
 
 /* ---------- dictation ---------- */
+/* Playback runs a little into the next sentence (and starts a little early) so no word is cut off.
+   Words you typed from those edges are dropped before checking, when they don't belong to this sentence. */
+const nw=t=>t.toLowerCase().replace(/[^a-z0-9' ]/g,' ').split(/\s+/).filter(Boolean);
+function trimNeighbours(v){
+  let u=v.split(/\s+/).filter(Boolean),cut=0;const ref=nw(segs[ci].text),nx=segs[ci+1]?nw(segs[ci+1].text):[],pv=segs[ci-1]?nw(segs[ci-1].text):[];
+  const n=w=>nw(w).join(' ');
+  for(let k=Math.min(4,u.length-1);k>=1;k--){const tail=u.slice(-k).map(n).join(' ');
+    if(nx.slice(0,k).join(' ')===tail&&ref.slice(-k).join(' ')!==tail){u=u.slice(0,-k);cut+=k;break}}
+  for(let k=Math.min(4,u.length-1);k>=1;k--){const head=u.slice(0,k).map(n).join(' ');
+    if(pv.slice(-k).join(' ')===head&&ref.slice(0,k).join(' ')!==head){u=u.slice(k);cut+=k;break}}
+  return{v:u.join(' '),cut};
+}
 /* Dictation: check → fix what's wrong → check again. The answer stays hidden until you get it all or give up.
    The score saved is your FIRST try (that's the real listening level); later tries only help you learn. */
 let dTries=[],dHints=new Set(),dLast='',dLastR=null;
@@ -415,8 +427,8 @@ function checkDict(){
   if(!v){toast('Gõ câu bạn nghe được trước đã');$('dIn').focus();return}
   if(checked){go(ci+1,true);return}
   if(v===dLast&&dTries.length){showAnswer();return}  // Enter again without changes = give up, show the answer
-  const r=compare(s.text,v);dLast=v;dTries.push(r.score);
-  const tries=dTries.map((x,i)=>`lần ${i+1}: ${x}%`).join(' · ');
+  const nb=trimNeighbours(v);const r=compare(s.text,nb.v);dLast=v;dTries.push(r.score);
+  const tries=dTries.map((x,i)=>`lần ${i+1}: ${x}%`).join(' · ')+(nb.cut?` · bỏ qua ${nb.cut} chữ của câu bên cạnh`:'');
   if(r.score===100||r.st.every(x=>x==='ok')&&!r.extra){
     finishDict(dTries[0]);
     $('dRes').innerHTML=`<span class="score ok">${r.score}%</span><span class="hint">${dTries.length===1?'đúng ngay lần đầu':'đã sửa đúng'} · ${tries}${dHints.size?' · '+dHints.size+' gợi ý':''}</span><div>${esc(s.text)}</div><div class="hint">Enter để sang câu tiếp</div>`;return;
