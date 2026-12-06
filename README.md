@@ -56,6 +56,8 @@ Brave can record and play back your voice, but it has no speech recognition, so 
 
 `←` `→` change sentence. The speed button cycles through 0.5×, 0.75×, 1× and 1.25×.
 
+The sentence list on the right colours each word of a sentence you've done: green right, orange close, red wrong or missed. Dictation shows your first try, shadowing your best try.
+
 ## Data
 
 Everything stays in the browser's localStorage: the transcript and best score per sentence for each video, and practice minutes per day. Recordings are saved in the browser's IndexedDB, so they survive a reload; **↺ Làm lại từ đầu** deletes them for that video. **Nghe lại cả buổi** plays every saved recording of the video, including ones from earlier days.

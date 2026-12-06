@@ -75,6 +75,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
 .seg.cur{background:var(--bg);box-shadow:inset 3px 0 0 var(--or)}
 .seg .t{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
 .seg .x{font-size:15px;line-height:1.45}
+.seg .x .miss,.seg .x .near{text-underline-offset:3px}.seg .x .ok{color:var(--ok)}
 .seg .x.hide{color:transparent;text-shadow:0 0 7px var(--mut);user-select:none}
 .seg .p{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .paste{border:1px solid var(--ln);border-radius:12px;padding:14px;background:var(--pan)}
@@ -417,7 +418,8 @@ function trimNeighbours(v){
 }
 /* Dictation: check → fix what's wrong → check again. The answer stays hidden until you get it all or give up.
    The score saved is your FIRST try (that's the real listening level); later tries only help you learn. */
-let dTries=[],dHints=new Set(),dLast='',dLastR=null;
+let dTries=[],dHints=new Set(),dLast='',dLastR=null,dFirstW='';
+const wcode=st=>st.map(x=>x==='ok'?'o':x==='near'?'n':'m').join('');
 const maskW=w=>{let first=true;return w.replace(/[A-Za-z0-9']/g,c=>{if(first){first=false;return c}return '_'})};
 function dictView(r){
   const x=w=>`<span class="w extra">${esc(w)}</span>`;
@@ -428,7 +430,7 @@ function dictView(r){
 }
 function finishDict(first){  // sentence done: reveal it, save the first-try score
   checked=true;
-  if(!shown&&first!=null){V.d[key(ci)]=Math.max(V.d[key(ci)]??0,first);saveV()}
+  if(!shown&&first!=null){const k=key(ci);if(first>=(V.d[k]??-1)&&dFirstW){V.dw=V.dw||{};V.dw[k]=dFirstW}V.d[k]=Math.max(V.d[k]??0,first);saveV()}
   renderList();renderHd();
 }
 function checkDict(){
@@ -436,7 +438,7 @@ function checkDict(){
   if(!v){toast('Gõ câu bạn nghe được trước đã');$('dIn').focus();return}
   if(checked){go(ci+1,true);return}
   if(v===dLast&&dTries.length){showAnswer();return}  // Enter again without changes = give up, show the answer
-  const nb=trimNeighbours(v);const r=compare(s.text,nb.v);dLast=v;dTries.push(r.score);
+  const nb=trimNeighbours(v);const r=compare(s.text,nb.v);dLast=v;dTries.push(r.score);if(dTries.length===1)dFirstW=wcode(r.st);
   const tries=dTries.map((x,i)=>`lần ${i+1}: ${x}%`).join(' · ')+(nb.cut?` · bỏ qua ${nb.cut} chữ của câu bên cạnh`:'');
   if(r.score===100||r.st.every(x=>x==='ok')&&!r.extra){
     finishDict(dTries[0]);
@@ -507,7 +509,7 @@ function scoreShadow(i,said,srErr){
   if(!said&&srErr){$('sRes').innerHTML='<span class="hint">Đã ghi âm. '+(navigator.brave?'Brave không chấm điểm giọng nói được':'Trình duyệt không nhận dạng được giọng nói lúc này')+': bấm “Mẫu → Bạn” để tự so. Muốn có điểm, dùng Chrome hoặc Edge.</span>';return}
   if(!SR){$('sRes').innerHTML='<span class="hint">Đã ghi âm. Bấm “Mẫu → Bạn” để tự so. (Chấm điểm cần Chrome hoặc Edge.)</span>';return}
   if(!said){$('sRes').innerHTML='<span class="hint">Chưa nghe ra chữ nào. Nói to, rõ hơn, hoặc kiểm tra micro.</span>';return}
-  const r=compare(s.text,said);V.s[key(i)]=Math.max(V.s[key(i)]||0,r.score);saveV();
+  const r=compare(s.text,said);if(r.score>=(V.s[key(i)]??-1)){V.sw=V.sw||{};V.sw[key(i)]=wcode(r.st)}V.s[key(i)]=Math.max(V.s[key(i)]||0,r.score);saveV();
   if(i!==ci)return;
   $('sRes').innerHTML=`<span class="score ${r.score>=80?'ok':''}">${r.score}%</span><span class="hint">${r.score>=90?'rất khớp':r.score>=70?'khá tốt':'nghe lại, thử chậm hơn'}</span><div>${r.html}</div><div class="hint">Từ gạch đỏ là máy không nghe ra. Bấm “Mẫu → Bạn” để so giọng.</div>`;
   renderList();renderHd();
@@ -622,7 +624,7 @@ $('sReset').onclick=()=>{if(!vid||!segs.length)return;
   stopReview();stopAuto();stopAll();
   for(const k of Object.keys(recs))if(k.startsWith(vid+':')){URL.revokeObjectURL(recs[k]);delete recs[k]}
   IDB.clear(vid).catch(()=>{});
-  V.s={};saveV();go(0);toast('Đã làm lại từ đầu: câu 1, chưa có điểm.')};
+  V.s={};V.sw={};saveV();go(0);toast('Đã làm lại từ đầu: câu 1, chưa có điểm.')};
 // Plays your own recording of this sentence. Pressing again stops it.
 async function playMine(){
   if(abAudio){stopAll();return}
@@ -637,15 +639,18 @@ $('sHide').onclick=()=>{hide=!hide;$('sHide').classList.toggle('on',hide);$('sHi
 
 /* ---------- navigation & render ---------- */
 function go(i,play){if(!segs.length)return;stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.lastT=curT();saveV();newSentence();if(play)setTimeout(()=>mode==='D'?$('dPlay').click():listen(),150)}
-function newSentence(){repDone=0;plays=0;checked=false;shown=false;dTries=[];dHints=new Set();dLast='';dLastR=null;$('dIn').value='';$('dRes').innerHTML='';$('sRes').innerHTML='';$('heard').textContent='';$('dCnt').textContent='0';updRecBtns();render()}
+function newSentence(){repDone=0;plays=0;checked=false;shown=false;dTries=[];dHints=new Set();dLast='';dLastR=null;dFirstW='';$('dIn').value='';$('dRes').innerHTML='';$('sRes').innerHTML='';$('heard').textContent='';$('dCnt').textContent='0';updRecBtns();render()}
 function renderHd(){const s=segs[ci];$('trim').hidden=!s;if(s){const [a,b]=adj(ci);$('trimV').textContent=a||b?`(${a>0?'+':''}${a}s / ${b>0?'+':''}${b}s)`:''}$('pos').textContent=s?`Câu ${ci+1}/${segs.length} · ${tfmt(s.start)}`:vid?'Video này chưa có transcript':'Chưa chọn video';const b=s&&(mode==='D'?V.d:V.s)[key(ci)];$('best').textContent=b!=null?'Điểm tốt nhất '+b+'%':''}
 function renderLine(){const s=segs[ci];$('sLine').textContent=s?s.text:'';$('sLine').classList.toggle('blur',hide)}
 function renderList(){
   const has=segs.length>0;$('segs').hidden=!has;$('listHd').hidden=!has;
   if(!has){$('segs').innerHTML='';return}
-  const sc=mode==='D'?V.d:V.s;
+  const sc=mode==='D'?V.d:V.s,wc=(mode==='D'?V.dw:V.sw)||{};
+  // colour each word by your saved result: green right, orange close, red wrong/missed
+  const words=(t,c)=>{const ws=t.split(/\s+/).filter(Boolean);if(!c||c.length!==ws.length)return esc(t);
+    return ws.map((w,k)=>`<span class="${c[k]==='o'?'ok':c[k]==='n'?'near':'miss'}">${esc(w)}</span>`).join(' ')};
   $('segs').innerHTML=segs.map((s,i)=>{const v=sc[key(i)],h=mode==='D'&&V.d[key(i)]==null&&!(i===ci&&checked);
-    return `<li class="seg ${i===ci?'cur':''}" data-i="${i}" tabindex="0"><span class="t">${tfmt(s.start)}</span><span class="x ${h?'hide':''}" ${h?'aria-label="Câu chưa chép"':''}>${esc(s.text)}</span><span class="p ${v>=80?'ok':''}">${v!=null?v+'%':''}</span></li>`}).join('');
+    return `<li class="seg ${i===ci?'cur':''}" data-i="${i}" tabindex="0"><span class="t">${tfmt(s.start)}</span><span class="x ${h?'hide':''}" ${h?'aria-label="Câu chưa chép"':''}>${h?esc(s.text):words(s.text,wc[key(i)])}</span><span class="p ${v>=80?'ok':''}">${v!=null?v+'%':''}</span></li>`}).join('');
   const n=segs.filter((s,i)=>sc[key(i)]!=null).length;$('vStat').textContent=`${n}/${segs.length} câu đã ${mode==='D'?'chép':'nói'}`;
   const el=$('segs').children[ci],L=$('segs');if(el){const top=el.offsetTop-L.offsetTop;if(top<L.scrollTop||top>L.scrollTop+L.clientHeight-60)L.scrollTop=top-L.clientHeight/3}
 }
