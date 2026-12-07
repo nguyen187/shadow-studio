@@ -325,6 +325,29 @@ function chunkify(rows,MAX=12,JOIN=0){
     return{start:Math.max(0,a.first?rows[a.row].start-0.1:a.t-0.3),end:z.last?spanEnd[z.row]:z.e+1.3,text:c.map(x=>x.w).join(' ')}});
 }
 
+/* Shadowing chunks. Caption-row starts are the only real timestamps, so cuts prefer them.
+   Inside a row we only cut where a sentence ends; that time is an estimate, so the end gets a wide margin (+1.6 s)
+   and the next chunk starts a little early. Groups aim at ~14 words, at most 30 words / 15 s. */
+function chunkRows(rows){
+  const P=[],END=/[.!?…]["'”’)\]]*$/;
+  rows.forEach((r,ri)=>{const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+1.2:r.end+0.3;
+    const ws=r.text.split(' ').filter(Boolean),wt=w=>w.length+1+(/[,;:—–]$/.test(w)?3:0)+(END.test(w)?6:0);
+    const t0=r.start+Math.min(0.4,(end-r.start)/4),L=ws.reduce((a,w)=>a+wt(w),0),d=Math.max(0.5,end-1.2-t0);
+    let acc=0,cur=[],cs=Math.max(0,r.start-0.1);
+    ws.forEach((w,k)=>{cur.push(w);acc+=wt(w);const last=k===ws.length-1;
+      if(last||(END.test(w)&&!/^(mr|mrs|ms|dr|st)\.$/i.test(w)&&ws.length-k>2&&cur.length>2)){const e=t0+d*acc/L;
+        P.push({start:cs,end:last?end:Math.min(end,e+1.6),text:cur.join(' '),n:cur.length,rowEnd:last});cur=[];cs=Math.max(0,e-0.4)}})});
+  // cost of ending a chunk after piece i
+  const cut=i=>{const x=P[i];if(!x.rowEnd)return 2.5;return END.test(x.text)?0:/[,;:—–]$/.test(x.text)?2:5};
+  const N=P.length,best=Array(N+1).fill(1e9),from=Array(N+1).fill(0);best[0]=0;
+  for(let b=1;b<=N;b++){let w=0;
+    for(let a=b-1;a>=0;a--){w+=P[a].n;if(b-a>1&&(w>30||P[b-1].end-P[a].start>15))break;
+      const c=(b<N?cut(b-1):0)+Math.abs(w-14)*0.12+(w<5?5-w:0)+(w>20?(w-20)*0.4:0);
+      if(best[a]+c<best[b]){best[b]=best[a]+c;from[b]=a}}}
+  const out=[];for(let b=N;b>0;b=from[b]){const g=P.slice(from[b],b);out.unshift({start:g[0].start,end:g.at(-1).end,text:g.map(x=>x.text).join(' ')})}
+  return out;
+}
+
 /* ---------- state ---------- */
 let player=null,ready=false,vid=null,V=null,segs=[],ci=0,mode=LS.get('studio:mode','D'),loop=false,hide=false,busy=null,tick=null,plays=0,checked=false,shown=false;
 const tailSec=()=>+($('tail')&&$('tail').value)||0;
@@ -349,7 +372,7 @@ const vKey=id=>'studio2:'+id;
 const key=i=>segs[i]?String(Math.round(segs[i].start*10)):String(i);
 function saveV(){if(!vid)return;LS.set(vKey(vid),V);const r=LS.get('studio:recent',[]).filter(x=>x!==vid);r.unshift(vid);LS.set('studio:recent',r.slice(0,12))}
 // Dictation uses short chunks (≤12 words); shadowing keeps whole sentences (≤20 words). Position is kept by time.
-function buildSegs(t){segs=V&&V.raw?(mode==='S'?chunkify(parseTranscript(V.raw),20,16):chunkify(parseTranscript(V.raw),12)):[];
+function buildSegs(t){segs=V&&V.raw?(mode==='S'?chunkRows(parseTranscript(V.raw)):chunkify(parseTranscript(V.raw),12)):[];
   if(t!=null){ci=0;for(let i=0;i<segs.length;i++){if(segs[i].start<=t+0.05)ci=i;else break}}
   if(ci>=segs.length)ci=Math.max(0,segs.length-1)}
 const curT=()=>segs[ci]?segs[ci].start+0.3:0;
