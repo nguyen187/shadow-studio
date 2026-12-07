@@ -359,7 +359,7 @@ function chunkRows(rows,PZ=[]){
       let e,cost,ns;
       if(last){e=end;cost=(END.test(w)?0:COM.test(w)?(g?8:10):12)-(g?brk(g):0)}
       else if(c.p){e=c.p[0]+Math.min(0.3,len(c.p)/2);ns=c.p[1]-0.08;cost=(c.end?0.2:8)-brk(c.p)}
-      else{e=Math.min(end,c.t+1.6);ns=Math.max(0,c.t-0.4);cost=2.5}
+      else{e=Math.min(end,c.t+(PZ.length?1.6:2.2));ns=Math.max(0,c.t-(PZ.length?0.4:0.6));cost=2.5}   // no measured pauses: wider margins
       P.push({start:cs,end:e,text:cur.join(' '),n:cur.length,cost});cur=[];cs=ns});
   });
   const N=P.length,best=Array(N+1).fill(1e9),from=Array(N+1).fill(0);best[0]=0;
@@ -401,7 +401,7 @@ function buildSegs(t){segs=V&&V.raw?(mode==='S'?chunkRows(parseTranscript(V.raw)
   if(t!=null){ci=0;for(let i=0;i<segs.length;i++){if(segs[i].start<=t+0.05)ci=i;else break}}
   if(ci>=segs.length)ci=Math.max(0,segs.length-1)}
 const curT=()=>segs[ci]?segs[ci].start+0.3:0;
-function setMode(m){if(m===mode)return;const t=curT();stopAuto();stopReview();mode=m;LS.set('studio:mode',mode);stopAll();buildSegs(t);newSentence()}
+function setMode(m){if(m===mode)return;const t=curT();stopAuto();stopReview();mode=m;LS.set('studio:mode',mode);rhyNote();stopAll();buildSegs(t);newSentence()}
 
 /* ---------- YouTube ---------- */
 function parseId(u){u=u.trim();if(/^[\w-]{11}$/.test(u))return u;try{const x=new URL(u.startsWith('http')?u:'https://'+u);if(x.hostname.includes('youtu.be'))return x.pathname.slice(1,12);const v=x.searchParams.get('v');if(v)return v.slice(0,11);const m=x.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/);if(m)return m[2]}catch(e){}return null}
@@ -855,6 +855,7 @@ addEventListener('message',e=>{const d=e.data;if(!d||d.__ss!=='lvl'||!Array.isAr
   if(!(main||sc)||LV.id!==vid)return;lvFeed(d.f.filter(x=>Array.isArray(x)&&isFinite(x[0])&&isFinite(x[1])),main)});
 function rhyNote(){const v=extV(),el=$('rhy');if(!el)return;
   if(v&&v<'1.2'){el.hidden=false;el.textContent='ⓘ Cập nhật extension Shadow Studio (bản 1.2, nạp lại trong trang Tiện ích) để chia câu Nói đuổi theo nhịp ngắt nghỉ thật của video.'}
+  else if(!v&&mode==='S'&&/^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)){el.hidden=false;el.textContent='ⓘ Safari không chạy được extension, nên chỗ cắt câu ở giữa dòng phụ đề chỉ là ước lượng (đã để dư thêm ~2 giây). Câu nào còn hụt chữ: bấm Cuối câu ▸ ở câu đó, hoặc tăng “Phát thêm cuối câu”. Muốn cắt đúng khoảng lặng thật thì dùng Brave/Chrome + extension.'}
   else if(!scanP)el.hidden=true}
 function scanStart(){scanStop();if(!ready||!vid||!(extV()>='1.2')||!V||!V.raw||V.rhy===1)return;const id=vid,from=firstUnknown(0);
   $('scanWrap').hidden=false;$('scanWrap').innerHTML='<div id="scanYt"></div><span id="scanSt">Đang đo nhịp video…</span>';scanStall=0;
