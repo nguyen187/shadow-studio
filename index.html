@@ -331,7 +331,7 @@ function chunkify(rows,MAX=12,JOIN=0){
    PZ = the speaker's real pauses [from,to] measured from the video's sound (extension ≥1.2, see "video rhythm").
    With pauses: row starts snap to where speech really starts, and sentence ends / commas inside a row are matched to
    the nearest pause, so the cut lands in the silence. Without them, a sentence end inside a row is an estimate and
-   gets a wide margin (+1.6 s). Groups aim at ~14 words, at most 30 words / 15 s. */
+   gets a wide margin (+1.6 s). Groups aim at ~14 words; a chunk never stops mid-sentence unless one sentence is over 40 words / 22 s. */
 function chunkRows(rows,PZ=[]){
   const P=[],END=/[.!?…]["'”’)\]]*$/,COM=/[,;:—–]$/,len=p=>p[1]-p[0],brk=p=>len(p)>=0.4?1.5*Math.min(1.5,len(p)):0;
   const pin=(a,b)=>PZ.filter(p=>p[1]>a&&p[0]<b);
@@ -355,17 +355,19 @@ function chunkRows(rows,PZ=[]){
       if(best)best.p=p});
     let cur=[],cs=s0;
     ws.forEach((w,k)=>{cur.push(w);const c=cand.find(x=>x.k===k),last=k===ws.length-1;
-      const cutHere=last||(c&&(c.p||(c.end&&ws.length-k>2&&cur.length>2)));if(!cutHere)return;
+      const cutHere=last||(c&&(c.p||c.end));if(!cutHere)return;
       let e,cost,ns;
-      if(last){e=end;cost=(END.test(w)?0:COM.test(w)?(g?1:2):(g&&len(g)>=0.35?2.5:5))-(g?brk(g):0)}
-      else if(c.p){e=c.p[0]+Math.min(0.3,len(c.p)/2);ns=c.p[1]-0.08;cost=(c.end?0.2:1.2)-brk(c.p)}
+      if(last){e=end;cost=(END.test(w)?0:COM.test(w)?(g?8:10):12)-(g?brk(g):0)}
+      else if(c.p){e=c.p[0]+Math.min(0.3,len(c.p)/2);ns=c.p[1]-0.08;cost=(c.end?0.2:8)-brk(c.p)}
       else{e=Math.min(end,c.t+1.6);ns=Math.max(0,c.t-0.4);cost=2.5}
       P.push({start:cs,end:e,text:cur.join(' '),n:cur.length,cost});cur=[];cs=ns});
   });
   const N=P.length,best=Array(N+1).fill(1e9),from=Array(N+1).fill(0);best[0]=0;
   for(let b=1;b<=N;b++){let w=0;
-    for(let a=b-1;a>=0;a--){w+=P[a].n;if(b-a>1&&(w>30||P[b-1].end-P[a].start>15))break;
-      const c=(b<N?P[b-1].cost:0)+Math.abs(w-14)*0.08+(w<4?(4-w)*0.8:0)+(w>20?(w-20)*0.4:0);
+    let multi=false;   // several sentences: ≤30 words / 15 s; one long sentence may run to 40 words / 22 s
+    for(let a=b-1;a>=0;a--){w+=P[a].n;if(a<b-1&&END.test(P[a].text))multi=true;const d=P[b-1].end-P[a].start;
+      if(b-a>1&&(multi?(w>30||d>15):(w>40||d>22))){if(w>40||d>22)break;continue}
+      const c=(b<N?P[b-1].cost:0)+Math.abs(w-14)*0.08+(w<4?(4-w)*0.8:0)+(w>20?(w-20)*0.3:0);
       if(best[a]+c<best[b]){best[b]=best[a]+c;from[b]=a}}}
   const out=[];for(let b=N;b>0;b=from[b]){const g=P.slice(from[b],b);out.unshift({start:g[0].start,end:g.at(-1).end,text:g.map(x=>x.text).join(' ')})}
   return out;
