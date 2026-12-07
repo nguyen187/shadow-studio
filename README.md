@@ -33,6 +33,7 @@ Two modes only.
    - Type what you heard and press `Enter`. Words you got right show; wrong or missing ones stay hidden except their first letter (red: wrong or missing, orange: close, struck through: extra). After a wrong check the sentence plays again by itself (slower from the 3rd try). `Esc` replays, `Shift`+`Esc` replays slowly, `Tab` reveals one word. Fix it and press `Enter` again.
    - **Gợi ý 1 từ** reveals the next word you're missing. Press `Enter` without changing anything, or **Xem đáp án**, to see the answer. Once the sentence is done, `Enter` moves on.
    - The saved score is your first try. Seeing the answer before any try saves no score.
+   - **Lộ trình 4 bước** (4-step route) works one paragraph at a time (whole sentences, about 25–45 s): ① listen to the whole paragraph and write what you can, ② write it phrase by phrase (3–7 words), ③ sentence by sentence, ④ the whole paragraph again. **‹ ›** next to *Đoạn* change paragraph, the ①–④ buttons jump to a step, and `→` / **Câu sau** at the end of a step goes on to the next step, then the next paragraph. Each step keeps its own scores.
 4. **Nói đuổi** (shadowing):
    - **Nghe** plays the sentence. **Nói theo** (`R`) plays it, records you repeating it, and scores what speech recognition heard.
    - **Nói theo** first asks for the microphone, then plays the sentence (the button shows **Huỷ** to cancel), then records with a countdown. Press `R` to stop early.
@@ -42,6 +43,25 @@ Two modes only.
    - **↺ Làm lại từ đầu** clears this video's shadowing scores and recordings and goes back to sentence 1. The transcript and dictation scores stay.
    - **▶ Nghe lại bản ghi** (`P`) plays back your last recording of this sentence; press again to stop.
    - **Mẫu → Bạn** plays the original, then your recording. **Lặp câu** and **Ẩn chữ** help with harder sentences.
+
+### Exact sentence cuts: `tools/shadow-align` (any browser, Safari included)
+
+YouTube's transcript only says at which whole second each line starts, so without help the app has to guess where a sentence ends inside a line. `shadow-align` measures it instead, on your Mac:
+
+```bash
+tools/shadow-align "https://www.youtube.com/watch?v=VIDEO_ID"
+```
+
+1. It downloads the video's sound with `yt-dlp`.
+2. `whisper-cli` (whisper.cpp, model large-v3-turbo) finds when every word is spoken. Its own transcript is only used for timing.
+3. It measures the sound and lists every pause and every short gap between words.
+4. It copies the result to the clipboard and opens Shadow Studio on that video. Press `⌘V` anywhere on the page (or paste it into the transcript box).
+
+The app then matches those times to the transcript you already loaded (a whisper word only counts if it is the same word, in order, inside its caption line's time). Every dictation, phrase, sentence, paragraph and shadowing cut is placed inside a real pause or, in fluent speech, at the quietest gap between two words, and the extra "Phát thêm cuối câu" time is not added. If the video has no transcript yet, whisper's words become the transcript (without punctuation). Results are kept per video in this browser.
+
+Needs `brew install yt-dlp ffmpeg whisper-cpp`. The first run downloads the whisper model (~550 MB) to `~/.cache/shadow-studio` unless `SHADOW_WHISPER_MODEL` points to a model you have. A 28-minute video takes about 3–4 minutes on an M-series Mac. Downloaded sound and whisper output stay in `~/.cache/shadow-studio/<video id>` so a second run is instant.
+
+Checked on the first 5 minutes of the "English easy practice" video: all 59 dictation, 92 phrase, 55 sentence and 49 shadowing cuts fall in a pause or a gap between words. Re-transcribing each cut clip found its first and last words in place except where whisper itself mishears or drops a short word.
 
 ### Install the extension (Brave, Chrome or Edge)
 

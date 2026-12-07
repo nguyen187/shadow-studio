@@ -27,6 +27,7 @@ h1 i{font-style:normal;color:var(--or)}
 .btn.pri{background:var(--co);border-color:var(--co);color:#fff}
 .btn.hot{background:var(--or);border-color:var(--or);color:var(--orInk)}
 .btn.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.stepnav{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}.stepnav .btn,.steps>.btn{min-height:32px;padding:0 10px;font-size:14px}.chips{display:inline-flex;flex-wrap:wrap;gap:4px}
 .btn.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .btn:disabled{opacity:.4;cursor:default}
 .lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding-bottom:16px}
@@ -124,6 +125,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
       </div>
 
       <div id="vD">
+        <div class="steps" id="dStepBar"><button class="btn" id="dStepsOn" aria-pressed="false" title="Nghe cả đoạn → chép từng cụm ngắn → chép từng câu → nghe lại cả đoạn">Lộ trình 4 bước</button><span class="stepnav" id="dStepNav" hidden><button class="btn" id="dParaPrev" aria-label="Đoạn trước">‹</button><b id="dParaN"></b><button class="btn" id="dParaNext" aria-label="Đoạn sau">›</button><span class="chips" id="dChips"><button class="btn" data-s="1">① Cả đoạn</button><button class="btn" data-s="2">② Cụm ngắn</button><button class="btn" data-s="3">③ Từng câu</button><button class="btn" data-s="4">④ Cả đoạn</button></span></span></div>
         <div class="row">
           <button class="btn hot" id="dPlay">▶ Nghe <kbd>Space</kbd></button>
           <button class="btn" id="dSlow">Nghe chậm</button>
@@ -300,9 +302,10 @@ function chunkify(rows,MAX=12,JOIN=0){
   const split=s=>{
     while(s.length>MAX){
       const target=Math.ceil(s.length/Math.ceil(s.length/MAX));let best=target,bs=-1e9;
-      for(let k=3;k<=Math.min(MAX,s.length-3);k++){
+      for(let k=Math.min(3,MAX>>1);k<=Math.min(MAX,s.length-Math.min(3,MAX>>1));k++){
         const prev=s[k-1].w,next=s[k].w.toLowerCase().replace(/[^a-z']/g,'');
-        const sc=(s[k].first?2.5:0)+(/[,;:—–]$/.test(prev)?3:CONJ.has(next)?2:0)-Math.abs(k-target)*0.35;
+        const pv=prev.toLowerCase().replace(/[^a-z']/g,'');
+        const sc=(s[k].first?2.5:0)+(/[,;:—–]$/.test(prev)?3:CONJ.has(next)?2:0)-(NOEND.has(pv)?4:0)-(NOSTART.has(next)?2:0)-Math.abs(k-target)*0.35;
         if(sc>bs){bs=sc;best=k}}
       out.push(s.slice(0,best));s=s.slice(best)}
     if(s.length)out.push(s)};
@@ -379,7 +382,8 @@ function chunkRows(rows,PZ=[]){
 const LINK={but:4,so:4,because:4,which:4,now:3.5,then:3,although:4,though:3,while:3,unless:3,until:3,and:2.5,or:2,when:2.5,where:2.5,if:2.5,before:2.5,after:2.5,since:2.5,who:1.5,whose:1.5,that:1};
 const SUBJ=new Set(['i','we','you','they','he','she',"i'm","we're","you're","they're","he's","she's","it's","there's","we've","i've","you've","they've","i'll","we'll","let's"]);
 const NOEND=new Set("the a an to of for in on at with by from into about and but or so not no be is are was were am been being have has had do does did very really our my your their his her its this these those that which who can could will would must should may might just than as more most uh um i we you they he she such some any every each all both own same quite too who's what's that's there's here's it's i'm we're you're they're he's she's we've i've you've they've let's i'll we'll".split(' '));
-const NOSTART=new Set(['to','of','than','for','about','with','at','in','on','by','from','do','does','did','be','been','is','are','was','were']);
+const NOSTART=new Set(['to','of','than','for','do','does','did','be','been','is','are','was','were']);
+const OBJ=new Set(['them','him','her','us','me','it','you','this','that','these','those']);
 const unpunct=rows=>{let w=0,p=0;for(const r of rows){w+=r.text.split(' ').length;p+=(r.text.match(/[.!?,;]/g)||[]).length}return w>40&&p/w<0.02};
 function chunkPhrases(rows){
   const W=[],spanEnd=[];
@@ -397,6 +401,76 @@ function chunkPhrases(rows){
 }
 
 const shadowChunks=rows=>unpunct(rows)?chunkPhrases(rows):chunkRows(rows,lvPauses(vid));
+
+/* ---------- exact timing (tools/shadow-align) ----------
+   shadow-align gives whisper's time for every spoken word (w: [[t, word]]) and every pause in the sound (s: [[from, to]]).
+   Each transcript word is matched to a whisper word (same word, in order); unmatched words are spread between their
+   matched neighbours. A cut between two words goes inside the pause between them: the sentence ends a little into the
+   pause and the next one starts just before its first word. Cuts with no pause are avoided. */
+const TMH='#shadow-studio-timing v1',tmKey=id=>'studio:tm:'+id;
+function tmGet(id){try{return id?JSON.parse(localStorage.getItem(tmKey(id))||'null'):null}catch(e){return null}}
+const nrm=w=>w.toLowerCase().replace(/[^a-z0-9']/g,'').replace(/^'+|'+$/g,'');
+function alignWords(rows,tm){
+  const T=[];
+  rows.forEach((r,ri)=>{const nx=rows[ri+1],end=nx?nx.start+1:r.end+1,ws=r.text.split(' ').filter(Boolean),L=ws.reduce((a,w)=>a+w.length+1,0)||1;let acc=0;
+    ws.forEach((w,k)=>{T.push({w,n:nrm(w),est:r.start+(end-r.start)*acc/L,t:null,lo:r.start-0.6,hi:(nx?nx.start:r.end)+1.5,first:k===0,rs:r.start});acc+=w.length+1})});
+  const H=tm.w.map(([t,w])=>({t:+t,n:nrm(String(w))})).filter(h=>h.n),SIL=(tm.s||[]).filter(p=>p[1]-p[0]>=0.25);
+  const near=(i,j)=>{for(let k=1;k<=2;k++){const a=T[i+k];if(!a)return true;for(let q=j+1;q<=j+k+2&&q<H.length;q++)if(H[q].n===a.n)return true}return false};
+  let j=0,miss=0;
+  for(let i=0;i<T.length;i++){const x=T[i];if(!x.n){continue}let hit=-1;
+    for(let k=0;k<8&&j+k<H.length;k++)if(H[j+k].n===x.n&&(k===0||near(i,j+k))){hit=j+k;break}
+    if(hit<0&&miss>=4){   // lost: look for this word and the next two by time
+      for(let q=0;q<H.length;q++){if(Math.abs(H[q].t-x.est)>20||H[q].n!==x.n)continue;if(near(i,q)&&(!T[i+1]||!T[i+2]||H.slice(q+1,q+6).some(h=>h.n===T[i+2].n))){hit=q;break}}}
+    if(hit>=0&&(H[hit].t<x.lo||H[hit].t>x.hi))hit=-1;   // a match outside its caption line's time is a wrong match
+    if(hit>=0){x.t=H[hit].t;j=hit+1;miss=0}else miss++}
+  // the first word of a caption line starts at the line's (floored) time: use it when whisper gave nothing better
+  for(const x of T)if(x.first&&x.t==null)x.t=x.rs+0.5;
+  // spread unmatched words between matched neighbours (by length), or by the transcript's own times at the edges
+  let last=-1;
+  for(let i=0;i<=T.length;i++){if(i<T.length&&T[i].t==null)continue;
+    if(i-last>1){const a=last>=0?T[last].t:null,b=i<T.length?T[i].t:null;
+      if(a!=null&&b!=null){   // spread over the speech between the two anchors only, skipping measured pauses
+        const sp=[];let t=a;for(const p of SIL){if(p[1]<=a||p[0]>=b)continue;if(p[0]>t)sp.push([t,p[0]]);t=Math.max(t,p[1])}if(t<b)sp.push([t,b]);
+        const tot=sp.reduce((x,q)=>x+q[1]-q[0],0)||1e-6,wl=k=>T[k].w.length+1,L=Array.from({length:i-last},(_,q)=>wl(last+q)).reduce((x,y)=>x+y,0);
+        let acc=wl(last);for(let k=last+1;k<i;k++){let r=tot*acc/L,tt=a;for(const q of sp){if(r<=q[1]-q[0]){tt=q[0]+r;break}r-=q[1]-q[0];tt=q[1]}T[k].t=tt;T[k].guess=1;acc+=wl(k)}}
+      else for(let k=last+1;k<i;k++){T[k].t=a!=null?Math.max(a+0.25*(k-last),T[k].est):b!=null?Math.min(b-0.25*(i-k),T[k].est):T[k].est;T[k].guess=1}}
+    last=i}
+  for(let i=1;i<T.length;i++)if(T[i].t<T[i-1].t)T[i].t=T[i-1].t;
+  return {T,matched:T.filter(x=>!x.guess).length};
+}
+function chunkExact(rows,tm,mode){
+  const {T}=alignWords(rows,tm),S=(tm.s||[]).map(p=>[+p[0],+p[1]]),N=T.length;if(!N)return[];
+  const END=/[.!?…]["'”’)\]]*$/,COM=/[,;:—–]$/,flat=unpunct(rows);
+  // boundary after word i: pause length, end time of the sentence before it and start time of the one after
+  const B=[],Dp=(tm.d||[]).map(p=>[+p[0],+p[1]]);let si=0,di=0;
+  for(let i=0;i<N-1;i++){const a=T[i].t,b=T[i+1].t;while(si<S.length&&S[si][1]<=a+0.05)si++;let best=null;
+    // whisper's time for a word falls inside the word (usually past its middle), so the gap must start before b
+    for(let k=si;k<S.length&&S[k][0]<b-0.08;k++){const p=S[k];if(p[1]<=a+0.05)continue;if(!best||p[1]-p[0]>best[1]-best[0])best=p}
+    if(best){const L=best[1]-best[0];B.push({gap:L,end:best[0]+Math.min(0.3,L/2),start:best[1]-Math.min(0.12,L/2)})}
+    else{   // no pause: use the deepest dip in the sound between the two words, if any
+      let dp=null;while(di<Dp.length&&Dp[di][0]<a+0.08)di++;const mid=(a+b)/2-0.05,sc=p=>p[1]-40*Math.abs(p[0]-mid);   // the word boundary is near the middle of the two word times
+      for(let k=di;k<Dp.length&&Dp[k][0]<b-0.1;k++)if(!dp||sc(Dp[k])>sc(dp))dp=Dp[k];
+      const c=dp?dp[0]:Math.max(a+0.1,b-0.25);B.push({gap:0,dip:dp?dp[1]:0,end:c+0.02,start:c})}}
+  const first=(()=>{const t=T[0].t,p=S.filter(p=>p[1]<=t+0.25&&p[1]>=t-1.5).pop();return p?p[1]-Math.min(0.12,(p[1]-p[0])/2):Math.max(0,t-0.3)})();
+  const lastEnd=(()=>{const t=T[N-1].t,p=S.find(p=>p[0]>t+0.15);return p?p[0]+0.3:t+1.5})();
+  const D={S:{tg:14,mx:30,sec:15,sent:1,k:0.12},D:{tg:7,mx:16,sec:7.5,k:0.3},PH:{tg:5,mx:9,sec:4.5,k:0.3,firm:1},SE:{tg:10,mx:25,sec:12,sent:1,k:0.12}}[mode]||{tg:7,mx:14,sec:6.5,k:0.3};
+  const cost=i=>{const w=T[i].w,nx=T[i+1].n,pv=T[i].n,g=B[i].gap;let c;
+    if(flat)c=6-(LINK[nx]||0)-(SUBJ.has(nx)?1:0);else c=END.test(w)?0:COM.test(w)?2:(D.sent?9:5);
+    c+=(NOEND.has(pv)?5:0)+(NOSTART.has(nx)?2:0)+(!END.test(w)&&OBJ.has(nx)?4:0)-(!flat&&!END.test(w)&&(B[i].gap>=0.08||B[i].dip>=28)?(LINK[nx]||0)*0.6:0);
+    return c+(g>=0.08?-Math.min(g,1.2)*4:B[i].dip>=40?2:B[i].dip>=28?4:D.firm?14:B[i].dip>=18?6:9)};   // a shallow dip is often inside fluent speech
+  const best=Array(N+1).fill(1e9),from=Array(N+1).fill(0);best[0]=0;
+  for(let b=1;b<=N;b++)for(let a=b-1;a>=0;a--){const n=b-a,sp=T[b-1].t+0.4-T[a].t;   // speech span, without the pauses around it
+    if(n>1&&(n>D.mx||sp>D.sec))break;
+    const c=(b<N?cost(b-1):0)+Math.abs(n-D.tg)*D.k+(n<3?(3-n)*1.5:0)+(n===1?3:0);
+    if(best[a]+c<best[b]){best[b]=best[a]+c;from[b]=a}}
+  const out=[];for(let b=N;b>0;b=from[b]){const a=from[b];
+    out.unshift({start:Math.max(0,a?B[a-1].start:first),end:b<N?B[b-1].end:lastEnd,text:T.slice(a,b).map(x=>x.w).join(' '),x:1})}
+  return out;
+}
+// no transcript yet: build one from whisper's words (rows of about 8 s)
+function tmToRaw(tm){const out=[];let cur=null;const f=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+  for(const [t,w] of tm.w){if(!cur||t-cur.t>=8){cur={t,ws:[]};out.push(cur)}cur.ws.push(w)}
+  return out.map(r=>f(r.t)+'\n'+r.ws.join(' ')).join('\n')}
 
 /* ---------- state ---------- */
 let player=null,ready=false,vid=null,V=null,segs=[],ci=0,mode=LS.get('studio:mode','D'),loop=false,hide=false,busy=null,tick=null,plays=0,checked=false,shown=false;
@@ -419,10 +493,11 @@ async function loadRecs(id){
   updRecBtns();
 }
 const vKey=id=>'studio2:'+id;
-const key=i=>segs[i]?String(Math.round(segs[i].start*10)):String(i);
+const key=i=>segs[i]?(segs[i].lv||'')+String(Math.round(segs[i].start*10)):String(i);
 function saveV(){if(!vid)return;LS.set(vKey(vid),V);const r=LS.get('studio:recent',[]).filter(x=>x!==vid);r.unshift(vid);LS.set('studio:recent',r.slice(0,12))}
 // Dictation uses short chunks (≤12 words); shadowing keeps whole sentences (≤20 words). Position is kept by time.
-function buildSegs(t){segs=V&&V.raw?(mode==='S'?shadowChunks(parseTranscript(V.raw)):chunkify(parseTranscript(V.raw),12)):[];
+function buildSegs(t){buildSegs0(t);if(mode==='D'&&dSteps&&segs.length){const d=stepData();if(t!=null){para=0;d.P.forEach((p,k)=>{if(p.start<=t+0.05)para=k});if(V.dstep)dStep=V.dstep}segs=stepSegs();ci=0;if(t!=null)segs.forEach((x,k)=>{if(x.start<=t+0.05)ci=k})}renderSteps()}
+function buildSegs0(t){const tm=V&&V.raw&&tmGet(vid);segs=tm?chunkExact(parseTranscript(V.raw),tm,mode):V&&V.raw?(mode==='S'?shadowChunks(parseTranscript(V.raw)):chunkify(parseTranscript(V.raw),12)):[];
   if(t!=null){ci=0;for(let i=0;i<segs.length;i++){if(segs[i].start<=t+0.05)ci=i;else break}}
   if(ci>=segs.length)ci=Math.max(0,segs.length-1)}
 const curT=()=>segs[ci]?segs[ci].start+0.3:0;
@@ -468,12 +543,12 @@ function halt(){clearInterval(tick);if(pend){const p=pend;pend=null;p(false)}}
 const adj=i=>(V&&V.adj&&V.adj[key(i)])||[0,0];
 function playSeg(i=ci,r=rate){
   const s0=segs[i];if(!s0||!player||!player.seekTo)return Promise.resolve(false);
-  const [da,db]=adj(i),be=s0.end+db,s={start:Math.max(0,s0.start+da),end:be+tailSec()};
+  const [da,db]=adj(i),be=s0.end+db,s={start:Math.max(0,s0.start+da),end:be+(s0.x?0:tailSec())};
   halt();busy=i;player.setPlaybackRate(r);player.seekTo(s.start,true);player.playVideo();
   const t0=Date.now(),lim=(s.end-s.start+2.5)/r*1000+8000;let seen=false;
   return new Promise(res=>{pend=res;tick=setInterval(()=>{
     const t=ct();if(!seen&&t>=s.start-0.3&&t<s.end-0.05)seen=true;
-    const q=mode==='S'&&db>=0?lvQ():null;   // a sentence you shortened by hand is not stretched
+    const q=mode==='S'&&db>=0&&!s0.x?lvQ():null;   // a sentence you shortened by hand is not stretched
     if((seen&&((q===true&&t>=be-0.05)||(t>=s.end-0.05&&(q!==false||t>=s.end+2.5))))||(seen&&player.getPlayerState()===0)||Date.now()-t0>lim){clearInterval(tick);pend=null;busy=null;player.pauseVideo();player.setPlaybackRate(rate);res(true)}},40)});
 }
 async function listen(slow){
@@ -721,10 +796,36 @@ $('sPlay').onclick=()=>listen();$('sRec').onclick=sayIt;$('sCmp').onclick=compar
 $('sLoop').onclick=()=>{loop=!loop;$('sLoop').classList.toggle('on',loop);$('sLoop').setAttribute('aria-pressed',loop);if(loop&&busy===null&&!inLoop)listen()};
 $('sHide').onclick=()=>{hide=!hide;$('sHide').classList.toggle('on',hide);$('sHide').setAttribute('aria-pressed',hide);renderLine()};
 
+/* ---------- dictation in 4 steps ----------
+   The video is split into paragraphs of whole sentences (about 25–45 s). For each paragraph:
+   ① listen to (and try to write) the whole paragraph, ② write it phrase by phrase (3–7 words),
+   ③ write it sentence by sentence, ④ the whole paragraph again. ‹ › at the ends of a step move to the next step. */
+let dSteps=LS.get('studio:dsteps',false),dStep=1,para=0,STEPC=null;
+const STEPN=['','Bước 1: nghe cả đoạn','Bước 2: chép từng cụm ngắn','Bước 3: chép từng câu','Bước 4: nghe lại cả đoạn'];
+function stepData(){const tm=tmGet(vid),k=vid+'|'+(V.raw||'').length+'|'+(tm?tm.w.length:0);if(STEPC&&STEPC.k===k)return STEPC;
+  const rows=parseTranscript(V.raw),ph=tm?chunkExact(rows,tm,'PH'):chunkify(rows,5),se=tm?chunkExact(rows,tm,'SE'):chunkify(rows,20),P=[];let cur=null;
+  for(const x of se){if(!cur||cur.end-cur.start>=25||x.end-cur.start>45){cur={start:x.start,end:x.end,text:x.text,x:x.x};P.push(cur)}else{cur.end=x.end;cur.text+=' '+x.text}}
+  if(P.length>1&&P.at(-1).end-P.at(-1).start<10){const z=P.pop(),y=P.at(-1);y.end=z.end;y.text+=' '+z.text}
+  return STEPC={k,ph,se,P}}
+function stepSegs(){const d=stepData();para=Math.max(0,Math.min(para,d.P.length-1));const p=d.P[para];if(!p)return[];
+  const inP=x=>{const m=(x.start+x.end)/2;return m>=p.start&&m<p.end},lv=['','P1','ph','se','P4'][dStep];
+  return (dStep===2?d.ph.filter(inP):dStep===3?d.se.filter(inP):[p]).map(x=>({...x,lv}))}
+function setStep(st,p,atEnd){stopAll();dStep=st;if(p!=null)para=p;V.dstep=dStep;segs=stepSegs();ci=atEnd?segs.length-1:0;V.lastT=curT();saveV();newSentence();renderSteps()}
+function stepMove(dir,play){const n=stepData().P.length;
+  if(dir>0){if(dStep<4)setStep(dStep+1);else if(para<n-1)setStep(1,para+1);else{toast('Đã chép hết video 🎉');return}}
+  else{if(dStep>1)setStep(dStep-1,null,true);else if(para>0)setStep(4,para-1,true);else return}
+  toast('Đoạn '+(para+1)+' · '+STEPN[dStep]);if(play)setTimeout(()=>$('dPlay').click(),150)}
+function renderSteps(){const on=dSteps&&mode==='D';$('dStepsOn').classList.toggle('on',dSteps);$('dStepsOn').setAttribute('aria-pressed',dSteps);$('dStepNav').hidden=!on||!segs.length;
+  if(!on||!V||!V.raw)return;const n=stepData().P.length;$('dParaN').textContent='Đoạn '+(para+1)+'/'+n;
+  [...$('dChips').children].forEach(b=>{const x=+b.dataset.s===dStep;b.classList.toggle('on',x);b.setAttribute('aria-pressed',x)})}
+$('dStepsOn').onclick=()=>{dSteps=!dSteps;LS.set('studio:dsteps',dSteps);const t=curT();stopAll();buildSegs(t);newSentence();if(dSteps)toast('Đoạn '+(para+1)+' · '+STEPN[dStep])};
+$('dChips').onclick=e=>{const b=e.target.closest('button');if(b){setStep(+b.dataset.s);toast(STEPN[dStep])}};
+$('dParaPrev').onclick=()=>{if(para>0)setStep(1,para-1)};$('dParaNext').onclick=()=>{if(para<stepData().P.length-1)setStep(1,para+1)};
+
 /* ---------- navigation & render ---------- */
-function go(i,play){if(!segs.length)return;stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.lastT=curT();saveV();newSentence();if(play)setTimeout(()=>mode==='D'?$('dPlay').click():listen(),150)}
+function go(i,play){if(!segs.length)return;if(mode==='D'&&dSteps&&(i>=segs.length||i<0)){stepMove(i<0?-1:1,play);return}stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.lastT=curT();saveV();newSentence();if(play)setTimeout(()=>mode==='D'?$('dPlay').click():listen(),150)}
 function newSentence(){repDone=0;plays=0;checked=false;shown=false;dTries=[];dHints=new Set();dLast='';dLastR=null;dFirstW='';$('dIn').value='';$('dRes').innerHTML='';$('sRes').innerHTML='';$('heard').textContent='';$('dCnt').textContent='0';updRecBtns();render()}
-function renderHd(){const s=segs[ci];$('trim').hidden=!s;if(s){const [a,b]=adj(ci);$('trimV').textContent=a||b?`(${a>0?'+':''}${a}s / ${b>0?'+':''}${b}s)`:''}$('pos').textContent=s?`Câu ${ci+1}/${segs.length} · ${tfmt(s.start)}`:vid?'Video này chưa có transcript':'Chưa chọn video';const b=s&&(mode==='D'?V.d:V.s)[key(ci)];$('best').textContent=b!=null?'Điểm tốt nhất '+b+'%':''}
+function renderHd(){const s=segs[ci];$('trim').hidden=!s;if(s){const [a,b]=adj(ci);$('trimV').textContent=a||b?`(${a>0?'+':''}${a}s / ${b>0?'+':''}${b}s)`:''}$('pos').textContent=s&&s.lv?`Đoạn ${para+1} · ${STEPN[dStep]}${segs.length>1?` · ${ci+1}/${segs.length}`:''} · ${tfmt(s.start)}`:s?`Câu ${ci+1}/${segs.length} · ${tfmt(s.start)}`:vid?'Video này chưa có transcript':'Chưa chọn video';const b=s&&(mode==='D'?V.d:V.s)[key(ci)];$('best').textContent=b!=null?'Điểm tốt nhất '+b+'%':''}
 function renderLine(){const s=segs[ci];$('sLine').textContent=s?s.text:'';$('sLine').classList.toggle('blur',hide)}
 function renderList(){
   const has=segs.length>0;$('segs').hidden=!has;$('listHd').hidden=!has;
@@ -757,7 +858,7 @@ $('tail').onchange=()=>{LS.set('studio:tail',tailSec());$('tail').blur();if(segs
 $('rate').onclick=()=>{rate=RATES[(RATES.indexOf(rate)+1)%RATES.length];LS.set('studio:rate',rate);try{player&&player.setPlaybackRate(rate)}catch(e){}render()};
 
 /* ---------- transcript & library ---------- */
-$('trOk').onclick=()=>{if(!V)return;const p=parseTranscript($('trIn').value);if(!p.length){toast('Không thấy mốc thời gian. Hãy copy cả cột thời gian trong khung transcript của YouTube.');return}
+$('trOk').onclick=()=>{if(!V)return;if($('trIn').value.trim().startsWith(TMH)){tmImport($('trIn').value.trim());$('trIn').value='';return}const p=parseTranscript($('trIn').value);if(!p.length){toast('Không thấy mốc thời gian. Hãy copy cả cột thời gian trong khung transcript của YouTube.');return}
   V.raw=$('trIn').value;ci=0;V.lastT=0;buildSegs();saveV();$('paste').dataset.edit='';$('trCancel').hidden=true;newSentence();toast('Đã chia thành '+segs.length+' câu');V.rhy=0;setTimeout(scanStart,1500)};
 $('trEdit').onclick=()=>{stopAll();$('trIn').value=V.raw||'';$('paste').dataset.edit='1';$('trCancel').hidden=false;render();$('trIn').focus();$('paste').scrollIntoView({block:'nearest'})};
 $('trCancel').onclick=()=>{$('paste').dataset.edit='';$('trCancel').hidden=true;render()};
@@ -879,10 +980,11 @@ addEventListener('message',e=>{const d=e.data;if(!d||d.__ss!=='lvl'||!Array.isAr
   const main=player&&player.getIframe&&player.getIframe().contentWindow===e.source,sc=scanP&&scanP.getIframe&&scanP.getIframe().contentWindow===e.source;
   if(!(main||sc)||LV.id!==vid)return;lvFeed(d.f.filter(x=>Array.isArray(x)&&isFinite(x[0])&&isFinite(x[1])),main)});
 function rhyNote(){const v=extV(),el=$('rhy');if(!el)return;
+  if(vid&&tmGet(vid)){el.hidden=false;el.textContent='⏱ Câu được cắt theo mốc thời gian chính xác (shadow-align).';return}
   if(v&&v<'1.2'){el.hidden=false;el.textContent='ⓘ Cập nhật extension Shadow Studio (bản 1.2, nạp lại trong trang Tiện ích) để chia câu Nói đuổi theo nhịp ngắt nghỉ thật của video.'}
-  else if(!v&&mode==='S'&&/^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)){el.hidden=false;el.textContent='ⓘ Safari không chạy được extension, nên chỗ cắt câu ở giữa dòng phụ đề chỉ là ước lượng (đã để dư thêm ~2 giây). Câu nào còn hụt chữ: bấm Cuối câu ▸ ở câu đó, hoặc tăng “Phát thêm cuối câu”. Muốn cắt đúng khoảng lặng thật thì dùng Brave/Chrome + extension.'}
+  else if(!v&&mode==='S'&&/^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)){el.hidden=false;el.textContent='ⓘ Safari không chạy được extension, nên chỗ cắt câu ở giữa dòng phụ đề chỉ là ước lượng (đã để dư thêm ~2 giây). Câu nào còn hụt chữ: bấm Cuối câu ▸ ở câu đó, hoặc tăng “Phát thêm cuối câu”. Muốn cắt chính xác: chạy tools/shadow-align <link video> trong Terminal rồi bấm ⌘V trên trang này.'}
   else if(!scanP)el.hidden=true}
-function scanStart(){scanStop();if(!ready||!vid||!(extV()>='1.2')||!V||!V.raw||V.rhy===1)return;const id=vid,from=firstUnknown(0);
+function scanStart(){scanStop();if(!ready||!vid||!(extV()>='1.2')||!V||!V.raw||V.rhy===1||tmGet(vid))return;const id=vid,from=firstUnknown(0);
   $('scanWrap').hidden=false;$('scanWrap').innerHTML='<div id="scanYt"></div><span id="scanSt">Đang đo nhịp video…</span>';scanStall=0;
   scanP=new YT.Player('scanYt',{videoId:id,width:160,height:90,playerVars:{mute:1,playsinline:1,controls:0,rel:0,disablekb:1,start:Math.floor(from),origin:location.origin},
     events:{onReady:e=>{try{e.target.mute();e.target.setPlaybackRate(2);e.target.seekTo(from,true);e.target.playVideo()}catch(x){}},onStateChange:e=>{if(e.data===0)scanDone(id)}}});
@@ -898,6 +1000,17 @@ function scanDone(id){scanStop();if(vid!==id||!V)return;V.rhy=1;saveV();lvSave()
 function rhyRebuild(){if(mode!=='S'||!segs.length)return;
   if(busy!==null||autoOn||autoT||rec.on||paused){setTimeout(rhyRebuild,1500);return}
   const t=curT();buildSegs(t);newSentence();toast('Đã chia lại câu theo nhịp ngắt nghỉ của video')}
+
+/* Import the result of tools/shadow-align: press ⌘V anywhere on the page (or paste it in the transcript box). */
+function tmImport(text){let d;try{d=JSON.parse(text.slice(text.indexOf('\n')+1))}catch(e){toast('Dữ liệu mốc thời gian bị lỗi, hãy chạy lại shadow-align');return}
+  if(!d||!/^[\w-]{11}$/.test(d.id)||!Array.isArray(d.w)||!d.w.length){toast('Dữ liệu mốc thời gian không hợp lệ');return}
+  try{localStorage.setItem(tmKey(d.id),JSON.stringify({v:1,id:d.id,w:d.w,s:d.s||[],d:d.d||[]}))}catch(e){toast('Không lưu được: bộ nhớ trình duyệt đầy');return}
+  if(vid!==d.id)openVideo(d.id,true);
+  if(!V.raw){V.raw=tmToRaw(d);ci=0;V.lastT=0;saveV()}
+  scanStop();const t=curT();stopAll();buildSegs(t);newSentence();rhyNote();
+  const {matched,T}=alignWords(parseTranscript(V.raw),d);
+  toast('⏱ Đã nạp mốc thời gian chính xác: '+segs.length+' câu, khớp '+Math.round(100*matched/Math.max(1,T.length))+'% số từ')}
+document.addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.getData('text/plain');if(!t||!t.startsWith(TMH))return;e.preventDefault();tmImport(t)});
 
 /* ---------- keys ---------- */
 // A mouse click must not leave focus on the button, or Space would press it again instead of playing the sentence.

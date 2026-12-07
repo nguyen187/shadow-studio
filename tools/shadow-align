@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""shadow-align: exact sentence timing for Shadow Studio (works in any browser, Safari included).
+
+    tools/shadow-align <YouTube link or id>
+
+1. downloads the video's sound with yt-dlp,
+2. runs whisper.cpp (whisper-cli) to find when each word is spoken,
+3. measures the sound to find every pause,
+4. copies the result to the clipboard and opens Shadow Studio on that video: press ⌘V on the page.
+
+Studio matches these times to the transcript you already loaded there and cuts every dictation and shadowing
+sentence inside a real pause. Needs: yt-dlp, ffmpeg, whisper-cli (brew install yt-dlp ffmpeg whisper-cpp).
+The whisper model (ggml-large-v3-turbo-q5_0, ~550 MB) is downloaded once to ~/.cache/shadow-studio unless
+SHADOW_WHISPER_MODEL points to one you already have.
+"""
+import argparse, array, json, math, operator, os, re, shutil, subprocess, sys, wave
+
+CACHE = os.path.expanduser('~/.cache/shadow-studio')
+MODEL_NAME = 'ggml-large-v3-turbo-q5_0.bin'
+MODEL_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/' + MODEL_NAME
+STUDIO = 'https://nguyen187.github.io/shadow-studio/'
+HEADER = '#shadow-studio-timing v1'
+
+
+def die(msg):
+    print('✗ ' + msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def video_id(s):
+    s = s.strip()
+    if re.fullmatch(r'[\w-]{11}', s):
+        return s
+    m = re.search(r'(?:v=|youtu\.be/|/shorts/|/embed/|/live/)([\w-]{11})', s)
+    if not m:
+        die('Không nhận ra link YouTube: ' + s)
+    return m.group(1)
+
+
+def model_path():
+    p = os.environ.get('SHADOW_WHISPER_MODEL')
+    if p:
+        if not os.path.isfile(p):
+            die('SHADOW_WHISPER_MODEL không tồn tại: ' + p)
+        return p
+    p = os.path.join(CACHE, MODEL_NAME)
+    if not os.path.isfile(p):
+        print('↓ Tải model whisper (~550 MB, chỉ một lần)…')
+        os.makedirs(CACHE, exist_ok=True)
+        if subprocess.call(['curl', '-L', '--fail', '-o', p + '.part', MODEL_URL]) != 0:
+            die('Không tải được model whisper.')
+        os.rename(p + '.part', p)
+    return p
+
+
+def run(cmd, what):
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:
+        die(what + ' lỗi:\n' + (r.stderr or r.stdout)[-1500:])
+    return r
+
+
+def words_from_whisper(path):
+    """[[time, word], …]: the time is whisper's DTW-aligned time of the word's first token."""
+    d = json.load(open(path))
+    out = []
+    for seg in d.get('transcription', []):
+        for tok in seg.get('tokens', []):
+            txt = tok.get('text', '')
+            if txt.startswith('[_') or not txt.strip():
+                continue
+            t = tok.get('t_dtw', -1)
+            t = t / 100 if t is not None and t >= 0 else tok['offsets']['from'] / 1000
+            if txt.startswith(' ') or not out:
+                out.append([round(t, 2), txt.strip()])
+            else:
+                out[-1][1] += txt
+    return out
+
+
+def silences(wav_path, hop=0.01):
+    """Pauses [[from, to], …]: stretches of at least 80 ms quieter than the local speech level."""
+    w = wave.open(wav_path)
+    sr, n = w.getframerate(), w.getnframes()
+    a = array.array('h', w.readframes(n))
+    step = int(sr * hop)
+    db = []
+    for i in range(0, len(a) - step, step):
+        c = a[i:i + step]
+        s = sum(map(operator.mul, c, c))
+        db.append(10 * math.log10(s / step / 1073741824 + 1e-12))
+    win = int(30 / hop)
+    thr = []
+    for k in range(0, len(db), win):
+        x = sorted(db[max(0, k - win // 2):k + win + win // 2])
+        lo, hi = x[int(len(x) * 0.1)], x[int(len(x) * 0.85)]
+        thr.append(min(lo + (hi - lo) * 0.35, hi - 12) if hi - lo >= 8 else None)
+    out, s = [], -1
+    for i in range(len(db) + 1):
+        th = thr[i // win] if i < len(db) else None
+        q = th is not None and db[i] < th
+        if q and s < 0:
+            s = i
+        if not q and s >= 0:
+            if i - s >= 8:
+                out.append([round(s * hop, 2), round(i * hop, 2)])
+            s = -1
+    # dips: short gaps between words in fluent speech (a local minimum at least 12 dB below the loudest point
+    # within 150 ms either side) as [time, depth in dB]
+    dips, n = [], len(db)
+    for i in range(5, n - 5):
+        v = db[i]
+        if v > min(db[i - 5:i + 6]):
+            continue
+        m = max(db[max(0, i - 15):i + 16])
+        if m - v >= 12 and (not dips or i * hop - dips[-1][0] > 0.05):
+            dips.append([round(i * hop, 2), round(m - v, 1)])
+    return out, dips, len(db) * hop
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Exact sentence timing for Shadow Studio.')
+    ap.add_argument('video', help='YouTube link or 11-character id')
+    ap.add_argument('--studio', default=STUDIO, help='Shadow Studio address (default: the GitHub Pages site)')
+    ap.add_argument('--no-open', action='store_true', help='do not open the browser')
+    ap.add_argument('--no-copy', action='store_true', help='do not touch the clipboard (use with --out)')
+    ap.add_argument('--out', help='also write the result to this file')
+    a = ap.parse_args()
+    for tool in ('yt-dlp', 'ffmpeg', 'whisper-cli'):
+        if not shutil.which(tool):
+            die(f'Thiếu {tool}. Cài: brew install yt-dlp ffmpeg whisper-cpp')
+    vid = video_id(a.video)
+    work = os.path.join(CACHE, vid)
+    os.makedirs(work, exist_ok=True)
+    wav = os.path.join(work, 'audio.wav')
+    if not os.path.isfile(wav):
+        print('↓ Tải tiếng video', vid, '…')
+        run(['yt-dlp', '-q', '--no-warnings', '-f', 'bestaudio', '-o', os.path.join(work, 'src.%(ext)s'),
+             'https://www.youtube.com/watch?v=' + vid], 'yt-dlp')
+        src = next(os.path.join(work, f) for f in os.listdir(work) if f.startswith('src.'))
+        run(['ffmpeg', '-loglevel', 'error', '-y', '-i', src, '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', wav], 'ffmpeg')
+        os.remove(src)
+    wj = os.path.join(work, 'whisper')
+    if not os.path.isfile(wj + '.json'):
+        print('◔ Whisper đang nghe (video 10 phút mất khoảng 45 giây)…')
+        run(['whisper-cli', '-m', model_path(), '-f', wav, '-l', 'en', '-ojf', '-of', wj,
+             '-dtw', 'large.v3.turbo', '-nfa', '-mc', '0', '-sns', '-np'], 'whisper-cli')
+    words = words_from_whisper(wj + '.json')
+    print('◔ Đo khoảng lặng…')
+    sil, dips, dur = silences(wav)
+    data = {'v': 1, 'id': vid, 'dur': round(dur, 2), 'w': words, 's': sil, 'd': dips}
+    text = HEADER + '\n' + json.dumps(data, separators=(',', ':'), ensure_ascii=False)
+    if a.out:
+        open(a.out, 'w').write(text)
+    if not a.no_copy:
+        subprocess.run(['pbcopy'], input=text, text=True)
+    print(f'✓ {len(words)} từ, {len(sil)} khoảng lặng, {len(dips)} chỗ ngắt ngắn.' + ('' if a.no_copy else ' Đã chép vào clipboard.'))
+    print('  Mở Shadow Studio ở video này (đã có transcript) và bấm ⌘V trên trang.')
+    if not a.no_open:
+        subprocess.run(['open', a.studio.rstrip('#') + '#' + vid])
+
+
+if __name__ == '__main__':
+    main()
