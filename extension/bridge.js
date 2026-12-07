@@ -1,5 +1,6 @@
 // Runs on the Shadow Studio page (localhost or GitHub Pages). Passes transcript requests to the extension.
 document.documentElement.dataset.ssExt = '1';
+document.documentElement.dataset.ssExtV = chrome.runtime.getManifest().version;
 window.addEventListener('message', e => {
   const d = e.data;
   if (e.source !== window || !d || d.type !== 'ss-ext-get' || !/^[\w-]{11}$/.test(d.id)) return;

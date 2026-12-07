@@ -36,6 +36,7 @@ h1 i{font-style:normal;color:var(--or)}
 .card span{font-size:13px;color:var(--mut)}
 .main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start;padding-bottom:40px}
 .screen{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.scanw{position:fixed;right:12px;bottom:12px;width:160px;z-index:50;background:#000;border-radius:10px;overflow:hidden;box-shadow:0 4px 18px #0006;font-size:12px;color:#fff}.scanw iframe{display:block;width:160px;height:90px;pointer-events:none}.scanw span{display:block;padding:4px 8px}
 .screen>div,.screen iframe{position:absolute;inset:0;width:100%;height:100%}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#f3eee9;text-align:center;padding:24px;background:repeating-linear-gradient(135deg,#1b1714 0 18px,#201b18 18px 36px)}
 .cover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#f3eee9;background:radial-gradient(circle at 50% 45%,#2a221d,#0f0c0a);cursor:pointer;border:0;font:inherit;padding:16px}
@@ -155,6 +156,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
       </div>
 
       <p class="hint" style="margin:10px 0 0">Tốc độ: <button class="btn" id="rate" style="min-height:32px;padding:0 10px">1×</button> · Phát thêm cuối câu: <select id="tail" class="reps" aria-label="Phát thêm sau cuối mỗi câu"><option value="0">0 giây</option><option value="0.5">0,5 giây</option><option value="1">1 giây</option><option value="1.5">1,5 giây</option><option value="2">2 giây</option><option value="3">3 giây</option></select> · <kbd>←</kbd><kbd>→</kbd> đổi câu<span id="micNote"></span></p>
+      <p class="hint" id="rhy" hidden style="margin:6px 0 0"></p>
     </div>
   </section>
 
@@ -325,24 +327,45 @@ function chunkify(rows,MAX=12,JOIN=0){
     return{start:Math.max(0,a.first?rows[a.row].start-0.1:a.t-0.3),end:z.last?spanEnd[z.row]:z.e+1.3,text:c.map(x=>x.w).join(' ')}});
 }
 
-/* Shadowing chunks. Caption-row starts are the only real timestamps, so cuts prefer them.
-   Inside a row we only cut where a sentence ends; that time is an estimate, so the end gets a wide margin (+1.6 s)
-   and the next chunk starts a little early. Groups aim at ~14 words, at most 30 words / 15 s. */
-function chunkRows(rows){
-  const P=[],END=/[.!?…]["'”’)\]]*$/;
-  rows.forEach((r,ri)=>{const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+1.2:r.end+0.3;
-    const ws=r.text.split(' ').filter(Boolean),wt=w=>w.length+1+(/[,;:—–]$/.test(w)?3:0)+(END.test(w)?6:0);
-    const t0=r.start+Math.min(0.4,(end-r.start)/4),L=ws.reduce((a,w)=>a+wt(w),0),d=Math.max(0.5,end-1.2-t0);
-    let acc=0,cur=[],cs=Math.max(0,r.start-0.1);
-    ws.forEach((w,k)=>{cur.push(w);acc+=wt(w);const last=k===ws.length-1;
-      if(last||(END.test(w)&&!/^(mr|mrs|ms|dr|st)\.$/i.test(w)&&ws.length-k>2&&cur.length>2)){const e=t0+d*acc/L;
-        P.push({start:cs,end:last?end:Math.min(end,e+1.6),text:cur.join(' '),n:cur.length,rowEnd:last});cur=[];cs=Math.max(0,e-0.4)}})});
-  // cost of ending a chunk after piece i
-  const cut=i=>{const x=P[i];if(!x.rowEnd)return 2.5;return END.test(x.text)?0:/[,;:—–]$/.test(x.text)?2:5};
+/* Shadowing chunks. Caption-row starts are the only timestamps in the transcript (floored to the second).
+   PZ = the speaker's real pauses [from,to] measured from the video's sound (extension ≥1.2, see "video rhythm").
+   With pauses: row starts snap to where speech really starts, and sentence ends / commas inside a row are matched to
+   the nearest pause, so the cut lands in the silence. Without them, a sentence end inside a row is an estimate and
+   gets a wide margin (+1.6 s). Groups aim at ~14 words, at most 30 words / 15 s. */
+function chunkRows(rows,PZ=[]){
+  const P=[],END=/[.!?…]["'”’)\]]*$/,COM=/[,;:—–]$/,len=p=>p[1]-p[0],brk=p=>len(p)>=0.4?1.5*Math.min(1.5,len(p)):0;
+  const pin=(a,b)=>PZ.filter(p=>p[1]>a&&p[0]<b);
+  const st=rows.map(r=>{const q=pin(r.start-0.6,r.start+1.2).filter(p=>p[1]>=r.start-0.3&&p[1]<=r.start+1.15&&len(p)>=0.15);
+    return q.length?{t:q.at(-1)[1]-0.08,gap:q.at(-1)}:{t:r.start-0.1,gap:null}});
+  rows.forEach((r,ri)=>{
+    const nx=rows[ri+1],cont=nx&&r.end>=nx.start-0.01,g=nx&&st[ri+1].gap&&st[ri+1].gap[0]>=r.start+0.5?st[ri+1].gap:null;
+    const end=g?g[0]+Math.min(0.3,len(g)/2):cont?nx.start+1.2:r.end+0.3,spEnd=g?g[0]:cont?nx.start+0.3:r.end;
+    const s0=Math.max(0,st[ri].t),ws=r.text.split(' ').filter(Boolean);
+    const wt=w=>w.length+1+(COM.test(w)?3:0)+(END.test(w)?6:0),L=ws.reduce((a,w)=>a+wt(w),0)||1;
+    const inner=pin(s0+0.3,spEnd-0.3).filter(p=>p[0]>s0+0.3&&p[1]<spEnd-0.3&&len(p)>=0.2).sort((x,y)=>x[0]-y[0]);
+    const D=Math.max(0.5,spEnd-s0-inner.reduce((a,p)=>a+len(p),0));
+    const clock=f=>{let t=s0,rem=f*D;for(const p of inner){if(t+rem<=p[0])return t+rem;rem-=Math.max(0,p[0]-t);t=p[1]}return t+rem};
+    // candidate cuts after word k: sentence ends and commas
+    const cand=[];let acc=0;
+    ws.forEach((w,k)=>{acc+=wt(w);if(k<ws.length-1&&(END.test(w)||COM.test(w))&&!/^(mr|mrs|ms|dr|st)\.$/i.test(w))cand.push({k,t:clock(acc/L),end:END.test(w),p:null})});
+    // match the longest pauses first to the nearest candidate, keeping word order = time order
+    [...inner].sort((x,y)=>len(y)-len(x)).forEach(p=>{const m=(p[0]+p[1])/2;let best=null,bs=1e9;
+      for(const c of cand){if(c.p)continue;const d=Math.abs(c.t-m);if(d>1.8)continue;
+        if(cand.some(o=>o.p&&((o.k<c.k)!==(o.p[0]<p[0]))))continue;const sc=d-(c.end?0.6:0);if(sc<bs){bs=sc;best=c}}
+      if(best)best.p=p});
+    let cur=[],cs=s0;
+    ws.forEach((w,k)=>{cur.push(w);const c=cand.find(x=>x.k===k),last=k===ws.length-1;
+      const cutHere=last||(c&&(c.p||(c.end&&ws.length-k>2&&cur.length>2)));if(!cutHere)return;
+      let e,cost,ns;
+      if(last){e=end;cost=(END.test(w)?0:COM.test(w)?(g?1:2):(g&&len(g)>=0.35?2.5:5))-(g?brk(g):0)}
+      else if(c.p){e=c.p[0]+Math.min(0.3,len(c.p)/2);ns=c.p[1]-0.08;cost=(c.end?0.2:1.2)-brk(c.p)}
+      else{e=Math.min(end,c.t+1.6);ns=Math.max(0,c.t-0.4);cost=2.5}
+      P.push({start:cs,end:e,text:cur.join(' '),n:cur.length,cost});cur=[];cs=ns});
+  });
   const N=P.length,best=Array(N+1).fill(1e9),from=Array(N+1).fill(0);best[0]=0;
   for(let b=1;b<=N;b++){let w=0;
     for(let a=b-1;a>=0;a--){w+=P[a].n;if(b-a>1&&(w>30||P[b-1].end-P[a].start>15))break;
-      const c=(b<N?cut(b-1):0)+Math.abs(w-14)*0.12+(w<5?5-w:0)+(w>20?(w-20)*0.4:0);
+      const c=(b<N?P[b-1].cost:0)+Math.abs(w-14)*0.08+(w<4?(4-w)*0.8:0)+(w>20?(w-20)*0.4:0);
       if(best[a]+c<best[b]){best[b]=best[a]+c;from[b]=a}}}
   const out=[];for(let b=N;b>0;b=from[b]){const g=P.slice(from[b],b);out.unshift({start:g[0].start,end:g.at(-1).end,text:g.map(x=>x.text).join(' ')})}
   return out;
@@ -372,7 +395,7 @@ const vKey=id=>'studio2:'+id;
 const key=i=>segs[i]?String(Math.round(segs[i].start*10)):String(i);
 function saveV(){if(!vid)return;LS.set(vKey(vid),V);const r=LS.get('studio:recent',[]).filter(x=>x!==vid);r.unshift(vid);LS.set('studio:recent',r.slice(0,12))}
 // Dictation uses short chunks (≤12 words); shadowing keeps whole sentences (≤20 words). Position is kept by time.
-function buildSegs(t){segs=V&&V.raw?(mode==='S'?chunkRows(parseTranscript(V.raw)):chunkify(parseTranscript(V.raw),12)):[];
+function buildSegs(t){segs=V&&V.raw?(mode==='S'?chunkRows(parseTranscript(V.raw),lvPauses(vid)):chunkify(parseTranscript(V.raw),12)):[];
   if(t!=null){ci=0;for(let i=0;i<segs.length;i++){if(segs[i].start<=t+0.05)ci=i;else break}}
   if(ci>=segs.length)ci=Math.max(0,segs.length-1)}
 const curT=()=>segs[ci]?segs[ci].start+0.3:0;
@@ -385,17 +408,18 @@ function mount(){
   if(!ready)return;$('empty').hidden=true;const start=segs[ci]?segs[ci].start:0;
   if(player){player.cueVideoById({videoId:vid,startSeconds:start});return}
   player=new YT.Player('yt',{videoId:vid,playerVars:{playsinline:1,rel:0,modestbranding:1,cc_load_policy:0,start:Math.floor(start),origin:location.origin},
-    events:{onReady:()=>player.setPlaybackRate(rate),
+    events:{onReady:()=>{player.setPlaybackRate(rate);if(!scanP)setTimeout(scanStart,1500)},
       onStateChange:e=>{if(e.data===1){try{player.setOption('captions','track',{});player.unloadModule('captions')}catch(x){}}if(e.data===1&&V&&!V.title){const d=player.getVideoData();if(d&&d.title){V.title=d.title;saveV()}}},
       onError:e=>{$('empty').hidden=false;$('empty').innerHTML=(e.data===101||e.data===150||e.data===153)?`<div><b>Kênh này không cho phát ở trang khác</b><a href="https://www.youtube.com/watch?v=${esc(vid)}" target="_blank" rel="noopener">Mở trên YouTube</a> hoặc chọn video khác.</div>`:`<div><b>Không phát được video</b>Mã lỗi ${esc(e.data)}</div>`}}});
 }
-window.studioState=()=>({t:ct(),state:player&&player.getPlayerState?player.getPlayerState():null,busy,ci,mode,rec:rec.on,recUrl:recs[vid+':'+ci]||null,ab:!!abAudio&&!abAudio.paused});
+window.studioSegs=()=>segs.map(x=>[+x.start.toFixed(2),+x.end.toFixed(2),x.text]);window.studioPauses=()=>LV.id?lvPauses(LV.id).map(p=>p.map(x=>+x.toFixed(2))):[];
+window.studioState=()=>({t:ct(),state:player&&player.getPlayerState?player.getPlayerState():null,busy,ci,mode,rec:rec.on,recUrl:recs[vid+':'+ci]||null,ab:!!abAudio&&!abAudio.paused,scan:scanP&&scanP.getPlayerState?{st:scanP.getPlayerState(),t:scanP.getCurrentTime(),f:scanP.getVideoLoadedFraction()}:null,pz:LV.id?lvPauses(LV.id).length:0});
 function openVideo(id,noAuto){
   if(!id){toast('Link YouTube chưa đúng');return}
   stopAll();vid=id;const lib=LIB.find(x=>x[0]===id);
   $('paste').dataset.edit='';$('trCancel').hidden=true;$('trIn').value='';
   V=LS.get(vKey(id),null)||{title:lib?lib[1]:'',raw:'',d:{},s:{},last:0};
-  ci=0;buildSegs(V.lastT!=null?V.lastT:null);if(V.lastT==null&&V.last){ci=Math.min(V.last,Math.max(0,segs.length-1))}saveV();
+  scanStop();lvOpen(id);ci=0;buildSegs(V.lastT!=null?V.lastT:null);if(V.lastT==null&&V.last){ci=Math.min(V.last,Math.max(0,segs.length-1))}saveV();
   $('libBox').hidden=true;$('libBtn').setAttribute('aria-expanded','false');$('url').value='';
   $('empty').hidden=false;$('empty').innerHTML='<div><b>Đang tải video…</b></div>';mount();
   $('ytLink').href='https://www.youtube.com/watch?v='+id;
@@ -403,6 +427,7 @@ function openVideo(id,noAuto){
   $('autoBox').hidden=true;
   newSentence();loadRecs(id);
   if(!noAuto&&!V.raw)setTimeout(()=>{if(vid===id&&!V.raw)autoFetch(id)},0);
+  setTimeout(()=>{if(vid===id)scanStart()},2500);rhyNote();
 }
 
 /* ---------- playback ---------- */
@@ -416,12 +441,13 @@ function halt(){clearInterval(tick);if(pend){const p=pend;pend=null;p(false)}}
 const adj=i=>(V&&V.adj&&V.adj[key(i)])||[0,0];
 function playSeg(i=ci,r=rate){
   const s0=segs[i];if(!s0||!player||!player.seekTo)return Promise.resolve(false);
-  const [da,db]=adj(i),s={start:Math.max(0,s0.start+da),end:s0.end+db+tailSec()};
+  const [da,db]=adj(i),be=s0.end+db,s={start:Math.max(0,s0.start+da),end:be+tailSec()};
   halt();busy=i;player.setPlaybackRate(r);player.seekTo(s.start,true);player.playVideo();
-  const t0=Date.now(),lim=(s.end-s.start)/r*1000+8000;let seen=false;
+  const t0=Date.now(),lim=(s.end-s.start+2.5)/r*1000+8000;let seen=false;
   return new Promise(res=>{pend=res;tick=setInterval(()=>{
     const t=ct();if(!seen&&t>=s.start-0.3&&t<s.end-0.05)seen=true;
-    if((seen&&t>=s.end-0.05)||(seen&&player.getPlayerState()===0)||Date.now()-t0>lim){clearInterval(tick);pend=null;busy=null;player.pauseVideo();player.setPlaybackRate(rate);res(true)}},40)});
+    const q=mode==='S'&&db>=0?lvQ():null;   // a sentence you shortened by hand is not stretched
+    if((seen&&((q===true&&t>=be-0.05)||(t>=s.end-0.05&&(q!==false||t>=s.end+2.5))))||(seen&&player.getPlayerState()===0)||Date.now()-t0>lim){clearInterval(tick);pend=null;busy=null;player.pauseVideo();player.setPlaybackRate(rate);res(true)}},40)});
 }
 async function listen(slow){
   if(reviewOn){stopReview();return}
@@ -705,7 +731,7 @@ $('rate').onclick=()=>{rate=RATES[(RATES.indexOf(rate)+1)%RATES.length];LS.set('
 
 /* ---------- transcript & library ---------- */
 $('trOk').onclick=()=>{if(!V)return;const p=parseTranscript($('trIn').value);if(!p.length){toast('Không thấy mốc thời gian. Hãy copy cả cột thời gian trong khung transcript của YouTube.');return}
-  V.raw=$('trIn').value;ci=0;V.lastT=0;buildSegs();saveV();$('paste').dataset.edit='';$('trCancel').hidden=true;newSentence();toast('Đã chia thành '+segs.length+' câu')};
+  V.raw=$('trIn').value;ci=0;V.lastT=0;buildSegs();saveV();$('paste').dataset.edit='';$('trCancel').hidden=true;newSentence();toast('Đã chia thành '+segs.length+' câu');V.rhy=0;setTimeout(scanStart,1500)};
 $('trEdit').onclick=()=>{stopAll();$('trIn').value=V.raw||'';$('paste').dataset.edit='1';$('trCancel').hidden=false;render();$('trIn').focus();$('paste').scrollIntoView({block:'nearest'})};
 $('trCancel').onclick=()=>{$('paste').dataset.edit='';$('trCancel').hidden=true;render()};
 function renderLib(){
@@ -768,7 +794,7 @@ function applyTranscript(id,text,title){
   if(!parseTranscript(text).length){toast('Transcript nhận được không có mốc thời gian.');return false}
   if(vid!==id)openVideo(id,true);
   V.raw=text;if(typeof title==='string'&&title)V.title=title.slice(0,200);ci=0;V.lastT=0;buildSegs();saveV();
-  $('paste').dataset.edit='';$('trCancel').hidden=true;$('autoBox').hidden=true;newSentence();toast('Đã lấy transcript: '+segs.length+' câu');return true;
+  $('paste').dataset.edit='';$('trCancel').hidden=true;$('autoBox').hidden=true;newSentence();toast('Đã lấy transcript: '+segs.length+' câu');setTimeout(scanStart,1500);return true;
 }
 
 /* ---------- automatic transcript (Shadow Studio extension, see extension/) ---------- */
@@ -790,6 +816,60 @@ addEventListener('message',e=>{
 });
 $('autoRetry').onclick=()=>autoFetch(vid);
 if(hasExt)$('quick').hidden=true;
+
+/* ---------- video rhythm (extension ≥1.2) ----------
+   The extension measures the loudness of the embedded YouTube player and posts it here. Levels are kept per video on a
+   50 ms grid (localStorage "studio:lv:<id>", one character per cell). From them we find the speaker's pauses; shadowing
+   chunks are cut inside those pauses, and playback runs on past a chunk's end until the speaker actually stops (≤2.5 s).
+   When a video is opened, a small muted copy of it plays at 2× in the corner to measure the whole video once. */
+const LVG=0.05,extV=()=>document.documentElement.dataset.ssExtV||'';
+let LV={id:null,a:[],dirty:0,thr:new Map(),live:null},scanP=null,scanT=0,scanStall=0;
+function lvOpen(id){LV={id,a:[],dirty:0,thr:new Map(),live:null};const s=localStorage.getItem('studio:lv:'+id)||'';for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);if(c>32)LV.a[i]=c-232}}
+function lvSave(){if(!LV.id||!LV.dirty)return;LV.dirty=0;let s='';for(let i=0;i<LV.a.length;i++)s+=LV.a[i]==null?' ':String.fromCharCode(LV.a[i]+232);
+  try{localStorage.setItem('studio:lv:'+LV.id,s)}catch(e){}}
+setInterval(lvSave,4000);addEventListener('pagehide',lvSave);
+function lvFeed(f,live){let pi=-9;
+  for(const [t,r] of f){const i=Math.round(t/LVG);if(i<0||i>200000)continue;const db=Math.max(-199,Math.min(0,Math.round(20*Math.log10(r+1e-10))));
+    if(i>pi&&i-pi<=3)for(let j=pi+1;j<i;j++)if(LV.a[j]==null)LV.a[j]=db;
+    LV.a[i]=db;pi=i;LV.thr.delete(Math.floor(i*LVG/30))}
+  LV.dirty=1;if(live&&f.length){const [t]=f.at(-1);LV.live={t,at:Date.now()}}}
+// silence threshold for the 30 s window around time t: between the quiet floor and the speech level
+function lvThr(t){const w=Math.floor(t/30);if(LV.thr.has(w))return LV.thr.get(w);
+  const a=Math.max(0,Math.round((w*30-15)/LVG)),b=Math.round((w*30+45)/LVG),x=[];for(let i=a;i<b;i++)if(LV.a[i]!=null)x.push(LV.a[i]);
+  let th=null;if(x.length>=120){x.sort((p,q)=>p-q);const lo=x[Math.floor(x.length*0.1)],hi=x[Math.floor(x.length*0.85)];if(hi-lo>=8)th=Math.min(lo+(hi-lo)*0.35,hi-12)}
+  LV.thr.set(w,th);return th}
+function lvPauses(id){if(!id||LV.id!==id)return[];const out=[];let s=-1;
+  for(let i=0;i<=LV.a.length;i++){const v=LV.a[i],th=v==null?null:lvThr(i*LVG),q=th!=null&&v<th;
+    if(q&&s<0)s=i;if(!q&&s>=0){if(i-s>=3){const l=out.at(-1);if(l&&s*LVG-l[1]<=0.16)l[1]=i*LVG;else out.push([s*LVG,i*LVG])}s=-1}}
+  return out}
+// is the video silent right now? true / false, or null when there is no live level
+function lvQ(){const L=LV.live;if(!L||Date.now()-L.at>400||LV.id!==vid)return null;
+  const th=lvThr(L.t);if(th==null)return null;const i=Math.round(L.t/LVG);
+  for(let j=i-2;j<=i;j++)if(LV.a[j]==null||LV.a[j]>=th)return false;return true}
+const lvKnown=(a,b)=>{let k=0,n=0;for(let i=Math.round(a/LVG);i<Math.round(b/LVG);i++,n++)if(LV.a[i]!=null)k++;return n?k/n:1};
+function firstUnknown(t){for(let i=Math.round(t/LVG);i<LV.a.length+1;i++){if(LV.a[i]==null&&LV.a[i+1]==null&&LV.a[i+2]==null)return i*LVG}return LV.a.length*LVG}
+addEventListener('message',e=>{const d=e.data;if(!d||d.__ss!=='lvl'||!Array.isArray(d.f)||!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin))return;
+  const main=player&&player.getIframe&&player.getIframe().contentWindow===e.source,sc=scanP&&scanP.getIframe&&scanP.getIframe().contentWindow===e.source;
+  if(!(main||sc)||LV.id!==vid)return;lvFeed(d.f.filter(x=>Array.isArray(x)&&isFinite(x[0])&&isFinite(x[1])),main)});
+function rhyNote(){const v=extV(),el=$('rhy');if(!el)return;
+  if(v&&v<'1.2'){el.hidden=false;el.textContent='ⓘ Cập nhật extension Shadow Studio (bản 1.2, nạp lại trong trang Tiện ích) để chia câu Nói đuổi theo nhịp ngắt nghỉ thật của video.'}
+  else if(!scanP)el.hidden=true}
+function scanStart(){scanStop();if(!ready||!vid||!(extV()>='1.2')||!V||!V.raw||V.rhy===1)return;const id=vid,from=firstUnknown(0);
+  $('scanWrap').hidden=false;$('scanWrap').innerHTML='<div id="scanYt"></div><span id="scanSt">Đang đo nhịp video…</span>';scanStall=0;
+  scanP=new YT.Player('scanYt',{videoId:id,width:160,height:90,playerVars:{mute:1,playsinline:1,controls:0,rel:0,disablekb:1,start:Math.floor(from),origin:location.origin},
+    events:{onReady:e=>{try{e.target.mute();e.target.setPlaybackRate(2);e.target.seekTo(from,true);e.target.playVideo()}catch(x){}},onStateChange:e=>{if(e.data===0)scanDone(id)}}});
+  scanT=setInterval(()=>scanTick(id),1000)}
+function scanTick(id){if(vid!==id||!scanP||!scanP.getCurrentTime){if(vid!==id)scanStop();return}
+  const dur=scanP.getDuration&&scanP.getDuration();if(!dur)return;const t=scanP.getCurrentTime(),k=lvKnown(0,dur);
+  $('scanSt').textContent='Đang đo nhịp video '+Math.min(99,Math.round(k*100))+'%';
+  if(k>=0.985){scanDone(id);return}
+  if(scanP.getPlayerState()!==1){if(++scanStall>=4){scanStall=0;try{scanP.mute();scanP.setPlaybackRate(2);scanP.playVideo()}catch(x){}}}else scanStall=0;
+  if(lvKnown(t,Math.min(dur,t+3))>0.9){const n=firstUnknown(t);if(n>=dur-1){scanDone(id);return}scanP.seekTo(n,true)}}
+function scanStop(){clearInterval(scanT);scanT=0;if(scanP){try{scanP.destroy()}catch(x){}scanP=null}const w=$('scanWrap');if(w){w.hidden=true;w.innerHTML=''}}
+function scanDone(id){scanStop();if(vid!==id||!V)return;V.rhy=1;saveV();lvSave();rhyRebuild()}
+function rhyRebuild(){if(mode!=='S'||!segs.length)return;
+  if(busy!==null||autoOn||autoT||rec.on||paused){setTimeout(rhyRebuild,1500);return}
+  const t=curT();buildSegs(t);newSentence();toast('Đã chia lại câu theo nhịp ngắt nghỉ của video')}
 
 /* ---------- keys ---------- */
 // A mouse click must not leave focus on the button, or Space would press it again instead of playing the sentence.
@@ -833,4 +913,5 @@ if(/^[\w-]{11}$/.test(h))openVideo(h);else{const r=LS.get('studio:recent',[]);if
 }
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
+<div id="scanWrap" class="scanw" hidden></div>
 </body></html>
