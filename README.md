@@ -61,7 +61,7 @@ The app then matches those times to the transcript you already loaded (a whisper
 
 Needs `brew install yt-dlp ffmpeg whisper-cpp`. The first run downloads the whisper model (~550 MB) to `~/.cache/shadow-studio` unless `SHADOW_WHISPER_MODEL` points to a model you have. A 28-minute video takes about 3–4 minutes on an M-series Mac. Downloaded sound and whisper output stay in `~/.cache/shadow-studio/<video id>` so a second run is instant.
 
-Checked on the first 5 minutes of the "English easy practice" video: all 59 dictation, 92 phrase, 55 sentence and 49 shadowing cuts fall in a pause or a gap between words. Re-transcribing each cut clip found its first and last words in place except where whisper itself mishears or drops a short word.
+Checked on two whole videos ("English easy practice", 28 min, and "Sarah", 57 min): every cut clip was transcribed again by whisper and its edges compared with the neighbouring clips. Real cut errors (a word of the next sentence heard at the end of this one, or a last word heard at the start of the next one): dictation 0/298 and 2/689, sentences 0/289 and 1/508, shadowing 0/273 and 0/440, phrases 4/365. The rest of the mismatches were whisper mishearing or dropping a short first word: those clips start in silence right before the speech. The remaining errors are in fluent speech with no gap between the two words, or where the transcript differs from what is said.
 
 ### Install the extension (Brave, Chrome or Edge)
 
