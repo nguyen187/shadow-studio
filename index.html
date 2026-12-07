@@ -373,6 +373,31 @@ function chunkRows(rows,PZ=[]){
   return out;
 }
 
+/* Shadowing for transcripts with no punctuation (common in auto captions): cut between phrases instead of sentences.
+   A cut is cheap before a linking word (but / so / and / which / because / now…), expensive right after a word that
+   cannot end a phrase (the / a / to / of / very / must…). Chunks aim at ~10 words, at most 18 words / 9 s. */
+const LINK={but:4,so:4,because:4,which:4,now:3.5,then:3,although:4,though:3,while:3,unless:3,until:3,and:2.5,or:2,when:2.5,where:2.5,if:2.5,before:2.5,after:2.5,since:2.5,who:1.5,whose:1.5,that:1};
+const SUBJ=new Set(['i','we','you','they','he','she',"i'm","we're","you're","they're","he's","she's","it's","there's","we've","i've","you've","they've","i'll","we'll","let's"]);
+const NOEND=new Set("the a an to of for in on at with by from into about and but or so not no be is are was were am been being have has had do does did very really our my your their his her its this these those that which who can could will would must should may might just than as more most uh um i we you they he she such some any every each all both own same quite too who's what's that's there's here's it's i'm we're you're they're he's she's we've i've you've they've let's i'll we'll".split(' '));
+const NOSTART=new Set(['to','of','than','for','about','with','at','in','on','by','from','do','does','did','be','been','is','are','was','were']);
+const unpunct=rows=>{let w=0,p=0;for(const r of rows){w+=r.text.split(' ').length;p+=(r.text.match(/[.!?,;]/g)||[]).length}return w>40&&p/w<0.02};
+function chunkPhrases(rows){
+  const W=[],spanEnd=[];
+  rows.forEach((r,ri)=>{const nx=rows[ri+1],end=nx&&r.end>=nx.start-0.01?nx.start+1.2:r.end+0.3;spanEnd[ri]=end;
+    const ws=r.text.split(' ').filter(Boolean),wt=w=>w.length+1,t0=r.start+Math.min(0.4,(end-r.start)/4),L=ws.reduce((a,w)=>a+wt(w),0),d=Math.max(0.5,end-1.2-t0);let acc=0;
+    ws.forEach((w,k)=>{const t=t0+d*acc/L;acc+=wt(w);W.push({w,lw:w.toLowerCase().replace(/[^a-z']/g,''),t,e:t0+d*acc/L,row:ri,first:k===0,last:k===ws.length-1})})});
+  const N=W.length,cut=k=>{if(k>=N)return 0;const nx=W[k].lw,pv=W[k-1].lw;   // cost of a cut before word k
+    return 6-(LINK[nx]||0)-(SUBJ.has(nx)&&!NOEND.has(pv)?1.5:0)+(NOEND.has(pv)?6:0)+(nx===pv?2:0)+(NOSTART.has(nx)?3:0)-(W[k].first?1:0)};
+  const best=Array(N+1).fill(1e9),from=Array(N+1).fill(0);best[0]=0;
+  for(let b=1;b<=N;b++)for(let a=b-1;a>=0&&b-a<=18;a--){if(b-a>1&&W[b-1].e-W[a].t>9)break;const n=b-a;
+    const c=cut(b)+Math.abs(n-10)*0.25+(n<4?3:0);if(best[a]+c<best[b]){best[b]=best[a]+c;from[b]=a}}
+  const out=[];for(let b=N;b>0;b=from[b]){const c=W.slice(from[b],b),x=c[0],z=c.at(-1);
+    out.unshift({start:Math.max(0,x.first?rows[x.row].start-0.1:x.t-0.4),end:z.last?spanEnd[z.row]:Math.min(spanEnd[z.row],z.e+1.2),text:c.map(y=>y.w).join(' ')})}
+  return out;
+}
+
+const shadowChunks=rows=>unpunct(rows)?chunkPhrases(rows):chunkRows(rows,lvPauses(vid));
+
 /* ---------- state ---------- */
 let player=null,ready=false,vid=null,V=null,segs=[],ci=0,mode=LS.get('studio:mode','D'),loop=false,hide=false,busy=null,tick=null,plays=0,checked=false,shown=false;
 const tailSec=()=>+($('tail')&&$('tail').value)||0;
@@ -397,7 +422,7 @@ const vKey=id=>'studio2:'+id;
 const key=i=>segs[i]?String(Math.round(segs[i].start*10)):String(i);
 function saveV(){if(!vid)return;LS.set(vKey(vid),V);const r=LS.get('studio:recent',[]).filter(x=>x!==vid);r.unshift(vid);LS.set('studio:recent',r.slice(0,12))}
 // Dictation uses short chunks (≤12 words); shadowing keeps whole sentences (≤20 words). Position is kept by time.
-function buildSegs(t){segs=V&&V.raw?(mode==='S'?chunkRows(parseTranscript(V.raw),lvPauses(vid)):chunkify(parseTranscript(V.raw),12)):[];
+function buildSegs(t){segs=V&&V.raw?(mode==='S'?shadowChunks(parseTranscript(V.raw)):chunkify(parseTranscript(V.raw),12)):[];
   if(t!=null){ci=0;for(let i=0;i<segs.length;i++){if(segs[i].start<=t+0.05)ci=i;else break}}
   if(ci>=segs.length)ci=Math.max(0,segs.length-1)}
 const curT=()=>segs[ci]?segs[ci].start+0.3:0;
