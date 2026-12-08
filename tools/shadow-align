@@ -157,10 +157,14 @@ def main():
     text = HEADER + '\n' + json.dumps(data, separators=(',', ':'), ensure_ascii=False)
     if a.out:
         open(a.out, 'w').write(text)
+    # Studio served from this folder (localhost) loads timing/<id>.txt by itself: no paste needed
+    tdir = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'timing')
+    os.makedirs(tdir, exist_ok=True)
+    open(os.path.join(tdir, vid + '.txt'), 'w').write(text)
     if not a.no_copy:
         subprocess.run(['pbcopy'], input=text, text=True)
     print(f'✓ {len(words)} từ, {len(sil)} khoảng lặng, {len(dips)} chỗ ngắt ngắn.' + ('' if a.no_copy else ' Đã chép vào clipboard.'))
-    print('  Mở Shadow Studio ở video này (đã có transcript) và bấm ⌘V trên trang.')
+    print('  Studio trên localhost tự nạp khi mở (tải lại) video này. Trên GitHub Pages: bấm ⌘V trên trang.')
     if not a.no_open:
         subprocess.run(['open', a.studio.rstrip('#') + '#' + vid])
 

@@ -445,8 +445,12 @@ function chunkExact(rows,tm,mode){
   const B=[],Dp=(tm.d||[]).map(p=>[+p[0],+p[1]]);let si=0,di=0;
   for(let i=0;i<N-1;i++){const a=T[i].t,b=T[i+1].t;while(si<S.length&&S[si][1]<=a+0.05)si++;let best=null;
     // whisper's time for a word falls inside the word (usually past its middle), so the gap must start before b
-    for(let k=si;k<S.length&&S[k][0]<b-0.08;k++){const p=S[k];if(p[1]<=a+0.05)continue;if(!best||p[1]-p[0]>best[1]-best[0])best=p}
-    if(best){const L=best[1]-best[0];B.push({gap:L,end:best[0]+Math.min(0.3,L/2),start:best[1]-Math.min(0.12,L/2)})}
+    let fst=null,lst=null;
+    for(let k=si;k<S.length&&S[k][0]<b-0.08;k++){const p=S[k];if(p[1]<=a+0.05)continue;if(!best||p[1]-p[0]>best[1]-best[0])best=p;if(!fst)fst=p;lst=p}
+    // the sentence ends in the first pause after its last word; the next starts in the last pause before its first word
+    // (applause or music between them is left out), never more than 1 s before that word
+    if(best){const e=fst[0]+Math.min(0.3,(fst[1]-fst[0])/2);let st=lst[1]-Math.min(0.12,(lst[1]-lst[0])/2);if(st<b-1.2)st=Math.max(st,b-1);
+      B.push({gap:best[1]-best[0],end:Math.min(e,st),start:st})}
     else{   // no pause: use the deepest dip in the sound between the two words, if any
       let dp=null;while(di<Dp.length&&Dp[di][0]<a+0.08)di++;const mid=(a+b)/2-0.05,sc=p=>p[1]-40*Math.abs(p[0]-mid);   // the word boundary is near the middle of the two word times
       for(let k=di;k<Dp.length&&Dp[k][0]<b-0.1;k++)if(!dp||sc(Dp[k])>sc(dp))dp=Dp[k];
@@ -530,6 +534,7 @@ function openVideo(id,noAuto){
   newSentence();loadRecs(id);
   if(!noAuto&&!V.raw)setTimeout(()=>{if(vid===id&&!V.raw)autoFetch(id)},0);
   setTimeout(()=>{if(vid===id)scanStart()},2500);rhyNote();
+  if(!tmGet(id))fetch('timing/'+id+'.txt',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{if(vid===id&&t.startsWith(TMH))tmImport(t)}).catch(()=>{});   // written by tools/shadow-align (localhost)
 }
 
 /* ---------- playback ---------- */
@@ -1010,7 +1015,7 @@ function tmImport(text){let d;try{d=JSON.parse(text.slice(text.indexOf('\n')+1))
   try{localStorage.setItem(tmKey(d.id),JSON.stringify({v:1,id:d.id,w:d.w,s:d.s||[],d:d.d||[]}))}catch(e){toast('Không lưu được: bộ nhớ trình duyệt đầy');return}
   if(vid!==d.id)openVideo(d.id,true);
   if(!V.raw){V.raw=tmToRaw(d);ci=0;V.lastT=0;saveV()}
-  scanStop();const t=curT();stopAll();buildSegs(t);newSentence();rhyNote();
+  try{scanStop();const t=curT();stopAll();buildSegs(t);newSentence();rhyNote()}catch(e){console.error(e);toast('Lỗi khi nạp mốc thời gian: '+e.message);return}
   const {matched,T}=alignWords(parseTranscript(V.raw),d);
   toast('⏱ Đã nạp mốc thời gian chính xác: '+segs.length+' câu, khớp '+Math.round(100*matched/Math.max(1,T.length))+'% số từ')}
 document.addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.getData('text/plain');if(!t||!t.startsWith(TMH))return;e.preventDefault();tmImport(t)});
