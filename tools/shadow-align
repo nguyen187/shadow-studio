@@ -44,6 +44,11 @@ def model_path():
             die('SHADOW_WHISPER_MODEL không tồn tại: ' + p)
         return p
     p = os.path.join(CACHE, MODEL_NAME)
+    if not os.path.isfile(p):   # reuse a copy already on this Mac (whisper.cpp checkouts, Homebrew)
+        for q in (os.path.expanduser('~/Workspace/forge-video/whisper.cpp/ggml-models/' + MODEL_NAME),
+                  os.path.expanduser('~/whisper.cpp/models/' + MODEL_NAME), '/opt/homebrew/share/whisper-cpp/' + MODEL_NAME):
+            if os.path.isfile(q):
+                return q
     if not os.path.isfile(p):
         print('↓ Tải model whisper (~550 MB, chỉ một lần)…')
         os.makedirs(CACHE, exist_ok=True)
