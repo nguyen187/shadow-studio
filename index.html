@@ -859,7 +859,7 @@ $('rate').onclick=()=>{rate=RATES[(RATES.indexOf(rate)+1)%RATES.length];LS.set('
 
 /* ---------- transcript & library ---------- */
 $('trOk').onclick=()=>{if(!V)return;if($('trIn').value.trim().startsWith(TMH)){tmImport($('trIn').value.trim());$('trIn').value='';return}const p=parseTranscript($('trIn').value);if(!p.length){toast('Không thấy mốc thời gian. Hãy copy cả cột thời gian trong khung transcript của YouTube.');return}
-  V.raw=$('trIn').value;ci=0;V.lastT=0;buildSegs();saveV();$('paste').dataset.edit='';$('trCancel').hidden=true;newSentence();toast('Đã chia thành '+segs.length+' câu');V.rhy=0;setTimeout(scanStart,1500)};
+  V.raw=$('trIn').value;ci=0;V.lastT=0;buildSegs();saveV();$('paste').dataset.edit='';$('trCancel').hidden=true;newSentence();toast('Đã chia thành '+segs.length+' câu');V.rhy=0;setTimeout(scanStart,1500);rhyNote()};
 $('trEdit').onclick=()=>{stopAll();$('trIn').value=V.raw||'';$('paste').dataset.edit='1';$('trCancel').hidden=false;render();$('trIn').focus();$('paste').scrollIntoView({block:'nearest'})};
 $('trCancel').onclick=()=>{$('paste').dataset.edit='';$('trCancel').hidden=true;render()};
 function renderLib(){
@@ -922,7 +922,7 @@ function applyTranscript(id,text,title){
   if(!parseTranscript(text).length){toast('Transcript nhận được không có mốc thời gian.');return false}
   if(vid!==id)openVideo(id,true);
   V.raw=text;if(typeof title==='string'&&title)V.title=title.slice(0,200);ci=0;V.lastT=0;buildSegs();saveV();
-  $('paste').dataset.edit='';$('trCancel').hidden=true;$('autoBox').hidden=true;newSentence();toast('Đã lấy transcript: '+segs.length+' câu');setTimeout(scanStart,1500);return true;
+  $('paste').dataset.edit='';$('trCancel').hidden=true;$('autoBox').hidden=true;newSentence();toast('Đã lấy transcript: '+segs.length+' câu');setTimeout(scanStart,1500);rhyNote();return true;
 }
 
 /* ---------- automatic transcript (Shadow Studio extension, see extension/) ---------- */
@@ -981,6 +981,9 @@ addEventListener('message',e=>{const d=e.data;if(!d||d.__ss!=='lvl'||!Array.isAr
   if(!(main||sc)||LV.id!==vid)return;lvFeed(d.f.filter(x=>Array.isArray(x)&&isFinite(x[0])&&isFinite(x[1])),main)});
 function rhyNote(){const v=extV(),el=$('rhy');if(!el)return;
   if(vid&&tmGet(vid)){el.hidden=false;el.textContent='⏱ Câu được cắt theo mốc thời gian chính xác (shadow-align).';return}
+  if(vid&&V&&V.raw){const cmd='shadow-align '+vid;el.hidden=false;
+    el.innerHTML='⚠ Câu đang được chia theo <b>ước lượng</b> (transcript chỉ có mốc giây ở đầu mỗi dòng), nên có câu bị hụt hoặc lố chữ. Để cắt chính xác: mở Terminal, chạy <code>'+esc(cmd)+'</code> <button class="btn" id="rhyCopy" style="min-height:28px;padding:0 8px">Chép lệnh</button>, chờ 1–5 phút rồi bấm <kbd>⌘</kbd><kbd>V</kbd> trên trang này.';
+    $('rhyCopy').onclick=()=>{navigator.clipboard.writeText(cmd).then(()=>toast('Đã chép lệnh: '+cmd),()=>toast(cmd))};return}
   if(v&&v<'1.2'){el.hidden=false;el.textContent='ⓘ Cập nhật extension Shadow Studio (bản 1.2, nạp lại trong trang Tiện ích) để chia câu Nói đuổi theo nhịp ngắt nghỉ thật của video.'}
   else if(!v&&mode==='S'&&/^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent)){el.hidden=false;el.textContent='ⓘ Safari không chạy được extension, nên chỗ cắt câu ở giữa dòng phụ đề chỉ là ước lượng (đã để dư thêm ~2 giây). Câu nào còn hụt chữ: bấm Cuối câu ▸ ở câu đó, hoặc tăng “Phát thêm cuối câu”. Muốn cắt chính xác: chạy tools/shadow-align <link video> trong Terminal rồi bấm ⌘V trên trang này.'}
   else if(!scanP)el.hidden=true}
