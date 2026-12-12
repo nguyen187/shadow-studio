@@ -60,6 +60,21 @@ textarea{width:100%;min-height:84px;font:18px/1.5 Inter,sans-serif;padding:12px 
 .score{font:800 34px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums;margin-right:8px}
 .ok{color:var(--ok)}.miss{color:var(--bad);text-decoration:underline wavy;text-underline-offset:4px}.near{color:var(--warn);text-decoration:underline dotted;text-underline-offset:4px}.extra{color:var(--mut);text-decoration:line-through}.mask{font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em}.hint1{color:#2a6fdb;text-decoration:underline;text-underline-offset:4px}.dview{line-height:1.9;margin:6px 0}
 .heard{color:var(--mut);font-size:15px;min-height:1.4em}
+#wDlg{border:1px solid var(--line,#8884);border-radius:14px;padding:0;width:min(640px,94vw);max-height:86vh;background:var(--bg);color:var(--ink)}
+#wDlg::backdrop{background:#0008}
+#wDlg .wh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #8883;position:sticky;top:0;background:var(--bg)}
+#wDlg .wh b{font-size:18px;flex:1}
+#wList{list-style:none;margin:0;padding:6px 16px 16px}
+#wList>li{padding:12px 0;border-bottom:1px solid #8882}
+#wList .wt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#wList .ww{font:700 20px/1.2 Archivo,sans-serif}
+#wList .ipa{font-size:17px;color:var(--or)}
+#wList .wn{font-size:13px;color:var(--mut);margin-left:auto}
+#wList .say{min-height:30px;padding:0 9px;font-size:14px}
+#wList .wd{margin:6px 0 0;padding-left:18px;font-size:15px;line-height:1.55}
+#wList .wd i{color:var(--mut);font-style:normal;font-size:13px}
+#wList .ws{margin-top:6px;font-size:13px;color:var(--mut)}
+#wList .ws button{background:none;border:0;padding:0 4px;color:var(--or);font:inherit;cursor:pointer;text-decoration:underline}
 .heard.live{color:var(--ink);font-weight:600;font-size:17px}
 .micwarn{border:2px solid var(--bad);border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px;font-weight:600;line-height:1.6}
 .micwarn code{font:600 15px Inter,sans-serif;background:var(--bg);padding:2px 6px;border-radius:6px;user-select:all}
@@ -150,6 +165,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
         <div class="row">
           <button class="btn" id="sLoop" aria-pressed="false">Lặp câu</button>
           <button class="btn" id="sHide" aria-pressed="false">Ẩn chữ</button>
+          <button class="btn" id="sWrong" hidden>📖 Từ phát âm sai</button>
           <label class="hint"><input type="checkbox" id="sSim"> Nói cùng lúc với video (đeo tai nghe)</label>
           <span style="flex:1"></span><button class="btn" id="sPrev">‹</button><button class="btn" id="sNext">Câu sau ›</button>
         </div>
@@ -168,6 +184,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
   </aside>
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
+<dialog id="wDlg" aria-labelledby="wTitle"><div class="wh"><b id="wTitle">Từ phát âm sai</b><button class="btn" id="wClose">Đóng <kbd>Esc</kbd></button></div><p class="hint" id="wNote" style="margin:8px 16px 0"></p><ul id="wList"></ul></dialog>
 
 <script>
 {
@@ -675,7 +692,8 @@ function scoreShadow(i,said,srErr){
   if(!said){$('sRes').innerHTML='<span class="hint">Chưa nghe ra chữ nào. Nói to, rõ hơn, hoặc kiểm tra micro.</span>';return}
   const r=compare(s.text,said);if(r.score>=(V.s[key(i)]??-1)){V.sw=V.sw||{};V.sw[key(i)]=wcode(r.st)}V.s[key(i)]=Math.max(V.s[key(i)]||0,r.score);saveV();
   if(i!==ci)return;
-  $('sRes').innerHTML=`<span class="score ${r.score>=80?'ok':''}">${r.score}%</span><span class="hint">${r.score>=90?'rất khớp':r.score>=70?'khá tốt':'nghe lại, thử chậm hơn'}</span><div>${r.html}</div><div class="hint">Từ gạch đỏ là máy không nghe ra. Bấm “Mẫu → Bạn” để so giọng.</div>`;
+  $('sRes').innerHTML=`<span class="score ${r.score>=80?'ok':''}">${r.score}%</span><span class="hint">${r.score>=90?'rất khớp':r.score>=70?'khá tốt':'nghe lại, thử chậm hơn'}</span><div>${r.html}</div><div class="hint">Từ gạch đỏ là máy không nghe ra. Bấm “Mẫu → Bạn” để so giọng.</div>${r.st.some(x=>x!=='ok')?'<button class="btn" id="sWrongHere" style="margin-top:6px">📖 Xem IPA và nghĩa các từ sai trong câu này</button>':''}`;
+  const wb=$('sWrongHere');if(wb)wb.onclick=()=>showWrong(wrongOf(i,wcode(r.st)));
   renderList();renderHd();
 }
 async function sayIt(){
@@ -827,6 +845,89 @@ $('dStepsOn').onclick=()=>{dSteps=!dSteps;LS.set('studio:dsteps',dSteps);const t
 $('dChips').onclick=e=>{const b=e.target.closest('button');if(b){setStep(+b.dataset.s);toast(STEPN[dStep])}};
 $('dParaPrev').onclick=()=>{if(para>0)setStep(1,para-1)};$('dParaNext').onclick=()=>{if(para<stepData().P.length-1)setStep(1,para+1)};
 
+/* ---------- wrong words: IPA + Vietnamese meaning (vi.wiktionary, fallback dictionaryapi.dev) ---------- */
+function wrongOf(i,c){const s=segs[i];if(!s||!c)return[];const ws=s.text.split(/\s+/).filter(Boolean);if(ws.length!==c.length)return[];
+  return ws.map((w,k)=>c[k]!=='o'?{w:nrm(w),i}:null).filter(x=>x&&x.w&&/[a-z]/.test(x.w))}
+function wrongAll(){const wc=V&&V.sw||{},m=new Map();
+  segs.forEach((s,i)=>wrongOf(i,wc[key(i)]).forEach(({w})=>{const e=m.get(w)||{w,n:0,segs:[]};e.n++;if(!e.segs.includes(i))e.segs.push(i);m.set(w,e)}));
+  // content words first: a missed "the" or "and" is usually a weak form, not a word to learn
+  return[...m.values()].sort((a,b)=>FUNCW.has(a.w)-FUNCW.has(b.w)||b.n-a.n||a.w.localeCompare(b.w))}
+const FWD={"a": ["/ə/ (mạnh /eɪ/)", "mạo từ: một"], "an": ["/ən/ (mạnh /æn/)", "mạo từ: một (trước nguyên âm)"], "the": ["/ðə/, /ði/ trước nguyên âm", "mạo từ: (cái, con, người…) đã xác định"], "and": ["/ən/, /ənd/ (mạnh /ænd/)", "và"], "or": ["/ər/ (mạnh /ɔːr/)", "hoặc"], "but": ["/bət/ (mạnh /bʌt/)", "nhưng"], "so": ["/soʊ/", "nên, vì vậy; rất"], "to": ["/tə/ (mạnh /tuː/)", "đến, tới; để (đứng trước động từ)"], "of": ["/əv/ (mạnh /ʌv/)", "của, thuộc về"], "in": ["/ɪn/", "trong, ở"], "on": ["/ɑːn/", "trên; vào (ngày)"], "at": ["/ət/ (mạnh /æt/)", "ở, tại; lúc"], "for": ["/fər/ (mạnh /fɔːr/)", "cho, vì; trong (khoảng thời gian)"], "from": ["/frəm/ (mạnh /frʌm/)", "từ"], "by": ["/baɪ/", "bởi; bằng; cạnh"], "with": ["/wɪð/", "với, cùng với"], "as": ["/əz/ (mạnh /æz/)", "như; khi; vì"], "is": ["/ɪz/, /z/ khi nói nhanh", "là, thì (ngôi 3 số ít của be)"], "are": ["/ər/ (mạnh /ɑːr/)", "là, thì (số nhiều của be)"], "was": ["/wəz/ (mạnh /wʌz/)", "đã là (quá khứ của be, số ít)"], "were": ["/wər/ (mạnh /wɜːr/)", "đã là (quá khứ của be, số nhiều)"], "be": ["/bi/", "là, thì; ở"], "been": ["/bɪn/", "đã là, đã ở (phân từ của be)"], "am": ["/əm/ (mạnh /æm/)", "là (ngôi I)"], "do": ["/də/ (mạnh /duː/)", "làm; trợ động từ"], "does": ["/dəz/ (mạnh /dʌz/)", "làm; trợ động từ (ngôi 3 số ít)"], "did": ["/dɪd/", "đã làm; trợ động từ quá khứ"], "have": ["/həv/, /əv/ (mạnh /hæv/)", "có; đã (trợ động từ)"], "has": ["/həz/, /əz/ (mạnh /hæz/)", "có; đã (ngôi 3 số ít)"], "had": ["/həd/, /əd/ (mạnh /hæd/)", "đã có; đã (quá khứ hoàn thành)"], "i": ["/aɪ/", "tôi"], "you": ["/jə/ (mạnh /juː/)", "bạn, các bạn"], "he": ["/i/, /hi/ (mạnh /hiː/)", "anh ấy, ông ấy"], "she": ["/ʃi/", "cô ấy, bà ấy"], "it": ["/ɪt/", "nó, điều đó"], "we": ["/wi/", "chúng tôi, chúng ta"], "they": ["/ðeɪ/", "họ, chúng nó"], "me": ["/mi/", "tôi (tân ngữ)"], "him": ["/ɪm/ (mạnh /hɪm/)", "anh ấy (tân ngữ)"], "her": ["/ər/, /hər/ (mạnh /hɜːr/)", "cô ấy; của cô ấy"], "us": ["/əs/ (mạnh /ʌs/)", "chúng tôi, chúng ta (tân ngữ)"], "them": ["/ðəm/, /əm/ (mạnh /ðem/)", "họ (tân ngữ)"], "my": ["/maɪ/", "của tôi"], "your": ["/jər/ (mạnh /jʊr/)", "của bạn"], "his": ["/ɪz/ (mạnh /hɪz/)", "của anh ấy"], "its": ["/ɪts/", "của nó"], "our": ["/ɑːr/, /aʊər/", "của chúng tôi, của chúng ta"], "their": ["/ðer/", "của họ"], "this": ["/ðɪs/", "này, cái này"], "that": ["/ðət/ (mạnh /ðæt/)", "đó, kia; rằng; mà (đại từ quan hệ)"], "these": ["/ðiːz/", "những cái này"], "those": ["/ðoʊz/", "những cái đó"], "there": ["/ðər/ (mạnh /ðer/)", "ở đó; there is/are: có"], "here": ["/hɪr/", "ở đây"], "not": ["/nɑːt/", "không"], "no": ["/noʊ/", "không; không có"], "if": ["/ɪf/", "nếu"], "then": ["/ðen/", "rồi, sau đó; vậy thì"], "than": ["/ðən/ (mạnh /ðæn/)", "hơn (so sánh)"], "just": ["/dʒəst/ (mạnh /dʒʌst/)", "chỉ; vừa mới; đúng là"], "will": ["/wəl/, /l/ (mạnh /wɪl/)", "sẽ"], "would": ["/wəd/, /d/ (mạnh /wʊd/)", "sẽ (quá khứ của will); muốn"], "can": ["/kən/ (mạnh /kæn/)", "có thể"], "could": ["/kəd/ (mạnh /kʊd/)", "có thể (quá khứ/lịch sự)"], "shall": ["/ʃəl/ (mạnh /ʃæl/)", "sẽ (trang trọng)"], "should": ["/ʃəd/ (mạnh /ʃʊd/)", "nên"], "may": ["/meɪ/", "có thể, được phép"], "might": ["/maɪt/", "có lẽ"], "must": ["/məst/ (mạnh /mʌst/)", "phải"], "up": ["/ʌp/", "lên"], "out": ["/aʊt/", "ra, ra ngoài"]};
+const FUNCW=new Set("a an the and or but so to of in on at for from by with as is are was were be been am do does did have has had i you he she it we they me him her us them my your his its our their this that these those there here not no if then than just will would can could shall should may might must up out".split(' '));
+function updWrongBtn(){const b=$('sWrong');if(!b)return;const n=mode==='S'?wrongAll().length:0;b.hidden=!n;b.textContent=`📖 Từ phát âm sai (${n})`}
+function showWrong(list){
+  if(!Array.isArray(list[0]?.segs)){const m=new Map();list.forEach(({w,i})=>{const e=m.get(w)||{w,n:0,segs:[]};e.n++;if(!e.segs.includes(i))e.segs.push(i);m.set(w,e)});list=[...m.values()]}
+  const one=list.every(e=>e.segs.length===1&&e.segs[0]===list[0]?.segs[0]);
+  $('wTitle').textContent=one?`Từ sai trong câu ${list[0].segs[0]+1}`:`Từ phát âm sai · ${list.length} từ`;
+  $('wNote').textContent=list.length?(one?'':'Theo lần nói tốt nhất của mỗi câu trong video này. ')+'Bấm 🔊 để nghe máy đọc từ đó.':'Chưa có từ nào sai.';
+  $('wList').innerHTML=list.map(e=>`<li data-w="${esc(e.w)}"><div class="wt"><span class="ww">${esc(e.w)}</span><span class="ipa">…</span><button class="btn say" data-say="${esc(e.w)}">🔊</button><button class="btn say" data-say="${esc(e.w)}" data-slow="1">🐢</button>${one?'':`<span class="wn">sai ${e.n} lần</span>`}</div><div class="wdx"><p class="hint" style="margin:6px 0 0">Đang tra…</p></div>${one?'':`<div class="ws">Câu: ${e.segs.slice(0,8).map(i=>`<button data-go="${i}">${i+1}</button>`).join('')}${e.segs.length>8?' …':''}</div>`}</li>`).join('');
+  const d=$('wDlg');if(!d.open)d.showModal();
+  const ws=list.map(e=>e.w);ws.filter(w=>DICT[w]).forEach(w=>fillWord(w,DICT[w]));
+  dictLookMany(ws).then(()=>ws.forEach(w=>fillWord(w,DICT[w]||null)))}
+function fillWord(w,r){const li=[...$('wList').children].find(x=>x.dataset.w===w);if(!li)return;
+  li.querySelector('.ipa').textContent=r&&r.ipa?r.ipa+(r.ipaOf?` (của ${r.ipaOf})`:''):'';
+  const box=li.querySelector('.wdx');
+  if(!r){box.innerHTML='<p class="hint" style="margin:6px 0 0">Không tra được (mất mạng?). Đóng rồi mở lại để thử lại.</p>';return}
+  const defs=r.defs||[];
+  box.innerHTML=(r.weak?'<p class="hint" style="margin:6px 0 0">Từ chức năng: khi nói thường đọc nhẹ, lướt (dạng yếu), nên dễ bị máy bỏ qua.</p>':'')+(r.base?`<p class="hint" style="margin:6px 0 0">dạng của <b>${esc(r.base)}</b></p>`:'')+(defs.length?`<ol class="wd">${defs.map(d=>`<li>${d.pos?`<i>${esc(d.pos)}</i> `:''}${esc(d.d)}</li>`).join('')}</ol>`:'<p class="hint" style="margin:6px 0 0">Không có nghĩa trong từ điển.</p>')}
+$('sWrong').onclick=()=>showWrong(wrongAll());
+$('wClose').onclick=()=>$('wDlg').close();
+$('wDlg').onclick=e=>{if(e.target===$('wDlg')){$('wDlg').close();return}
+  const sb=e.target.closest('[data-say]');if(sb){sayWord(sb.dataset.say,!!sb.dataset.slow);return}
+  const g=e.target.closest('[data-go]');if(g){$('wDlg').close();go(+g.dataset.go)}};
+function sayWord(w,slow){try{const S=speechSynthesis;S.cancel();const u=new SpeechSynthesisUtterance(w);u.lang='en-US';u.rate=slow?0.55:0.9;
+  const v=S.getVoices().filter(v=>/^en[-_]US/i.test(v.lang));const best=v.find(v=>/Samantha|Alex|Ava|Allison|Google US/i.test(v.name))||v[0];if(best)u.voice=best;S.speak(u)}catch(e){toast('Trình duyệt không đọc được từ này.')}}
+const DICT=LS.get('studio:dict',{});
+function dictSave(){const k=Object.keys(DICT);if(k.length>800)k.slice(0,k.length-800).forEach(x=>delete DICT[x]);LS.set('studio:dict',DICT)}
+// One request for up to 50 pages: Wiktionary rate-limits one-request-per-word lookups.
+async function wkMany(titles){const out={};
+  for(let k=0;k<titles.length;k+=50){const part=titles.slice(k,k+50);
+    const r=await fetch('https://vi.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&formatversion=2&origin=*&redirects=1&titles='+encodeURIComponent(part.join('|')));
+    if(!r.ok)throw new Error('wiktionary '+r.status);
+    const q=(await r.json()).query||{},alias={};
+    (q.normalized||[]).forEach(x=>alias[x.to]=(alias[x.to]||[]).concat(x.from));
+    (q.redirects||[]).forEach(x=>alias[x.to]=(alias[x.to]||[]).concat(x.from,...(alias[x.from]||[])));
+    (q.pages||[]).forEach(pg=>{const t=pg.revisions&&pg.revisions[0].slots.main.content;if(!t)return;const v=wkParse(t);[pg.title,...(alias[pg.title]||[])].forEach(n=>out[n]=v)})}
+  return out}
+function lemmas(w){const v=[w];const a=x=>{if(x&&x.length>1&&!v.includes(x))v.push(x)};
+  if(w.endsWith("'s"))a(w.slice(0,-2));
+  if(/ies$/.test(w))a(w.slice(0,-3)+'y');if(/(s|x|z|ch|sh|o)es$/.test(w))a(w.slice(0,-2));if(/[^s]s$/.test(w))a(w.slice(0,-1));
+  if(/ied$/.test(w))a(w.slice(0,-3)+'y');if(/ed$/.test(w)){a(w.slice(0,-2));a(w.slice(0,-1));if(/(.)\1ed$/.test(w))a(w.slice(0,-3))}
+  if(/ing$/.test(w)){a(w.slice(0,-3));a(w.slice(0,-3)+'e');if(/(.)\1ing$/.test(w))a(w.slice(0,-4))}
+  if(/ly$/.test(w))a(w.slice(0,-2));return v}
+// -ed/-ing forms are verbs: show the verb senses of the base word first
+const verbFirst=(w,defs)=>/(ed|ing)$/.test(w)?[...defs.filter(d=>d.pos==='động từ'),...defs.filter(d=>d.pos!=='động từ')]:defs;
+let dictBusy=Promise.resolve();
+function dictLookMany(words){words.forEach(w=>{if(FWD[w])DICT[w]={ipa:FWD[w][0],defs:[{pos:'',d:FWD[w][1]}],base:'',weak:/mạnh|nhanh/.test(FWD[w][0])?1:0}});const run=dictBusy.then(()=>dictFetchMany(words.filter(w=>!DICT[w])));dictBusy=run.catch(()=>{});return run}
+async function dictFetchMany(words){
+  if(!words.length)return;
+  const cand=new Map(words.map(w=>[w,lemmas(w)]));let W;
+  try{W=await wkMany([...new Set([...cand.values()].flat())])}catch(e){return}
+  const res={},needBase=new Set();
+  words.forEach(w=>{for(const c of cand.get(w)){const r=W[c];if(!r)continue;
+    if(r.defs.length){res[w]={ipa:r.ipa,ipaOf:c!==w&&r.ipa?c:'',defs:c!==w?verbFirst(w,r.defs):r.defs,base:c!==w?c:''};break}
+    if(r.base){res[w]={ipa:r.ipa,defs:[],base:r.base};if(!W[r.base])needBase.add(r.base);break}
+    if(r.ipa&&!res[w])res[w]={ipa:r.ipa,defs:[],base:''}}});
+  if(needBase.size)try{Object.assign(W,await wkMany([...needBase]))}catch(e){}
+  for(const w of words){const r=res[w];if(r&&!r.defs.length&&r.base&&W[r.base]){const b=W[r.base];r.defs=verbFirst(w,b.defs);if(!r.ipa&&b.ipa){r.ipa=b.ipa;r.ipaOf=r.base}}}
+  // not in the Vietnamese Wiktionary: English dictionary for the IPA (and an English meaning)
+  for(const w of words){const r=res[w]||(res[w]={ipa:'',defs:[],base:''});if(r.ipa&&r.defs.length&&!r.ipaOf)continue;
+    try{const j=await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/'+encodeURIComponent(w)).then(x=>x.json());
+      if(Array.isArray(j)){const e=j.find(e=>e.word===w)||j[0];const own=e.word===w&&(e.phonetic||(e.phonetics||[]).map(p=>p.text).find(Boolean));if(own&&r.ipaOf){r.ipa=own;r.ipaOf=''}if(e.word===w||!r.ipa){if(!r.ipa)r.ipa=e.phonetic||(e.phonetics||[]).map(p=>p.text).find(Boolean)||'';
+        if(!r.defs.length&&e.word===w)r.defs=(e.meanings||[]).slice(0,2).flatMap(m=>m.definitions.slice(0,2).map(d=>({pos:m.partOfSpeech+' (tiếng Anh)',d:d.definition})))}}}catch(e){}}
+  Object.assign(DICT,res);dictSave()}
+function wkParse(t){
+  const L=t.split('\n');let i=L.findIndex(l=>l.trim()==='{{-eng-}}');if(i<0)return null;
+  const POS={noun:'danh từ',verb:'động từ',adj:'tính từ',adv:'phó từ',prep:'giới từ',conj:'liên từ',intj:'thán từ',interj:'thán từ',det:'từ hạn định',num:'số từ',art:'mạo từ',pronoun:'đại từ',contraction:'dạng rút gọn',abbr:'viết tắt',phrase:'cụm từ',idiom:'thành ngữ'};
+  const SUB=new Set(['pron','ref','syn','ant','etym','rel','drv','usage','forms','see','trans','expr','note','hyph','suffix','prefix','part','alt','homo','desc','anagram','derived','related','also','paro']);
+  const clean=x=>x.replace(/<!--[\s\S]*?-->/g,'').replace(/\{\{[^{}]*\}\}/g,'').replace(/\{\{[^{}]*\}\}/g,'').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g,'$1').replace(/'''?/g,'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').replace(/^[\s;,.:]+|[\s;,]+$/g,'').trim();
+  let ipa='',pos='',base='';const defs=[];
+  for(i++;i<L.length;i++){const l=L[i].trim(),m=l.match(/^\{\{-([a-z-]+)-\}\}/);
+    if(m){const k=m[1];if(POS[k]||/pronoun/.test(k)){pos=POS[k]||'đại từ';continue}if(SUB.has(k)){pos='';continue}if(/^[a-z]{2,3}$/.test(k))break;pos='';continue}
+    if(!ipa){const p=l.match(/\{\{IPA[^|}]*\|(?:en\|)?(\/[^/|}]+\/)/);if(p)ipa=p[1]}
+    if(pos&&/^#(?![:*])/.test(l)){const fm=l.match(/\{\{[^{}]*\bof\|\[\[([^\]|]+)/);if(fm&&!base)base=fm[1];const d=clean(l.slice(1));
+      if(d&&defs.filter(x=>x.pos===pos).length<3&&defs.length<6)defs.push({pos,d})}}
+  return{ipa,defs,base}}
 /* ---------- navigation & render ---------- */
 function go(i,play){if(!segs.length)return;if(mode==='D'&&dSteps&&(i>=segs.length||i<0)){stepMove(i<0?-1:1,play);return}stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.lastT=curT();saveV();newSentence();if(play)setTimeout(()=>mode==='D'?$('dPlay').click():listen(),150)}
 function newSentence(){repDone=0;plays=0;checked=false;shown=false;dTries=[];dHints=new Set();dLast='';dLastR=null;dFirstW='';$('dIn').value='';$('dRes').innerHTML='';$('sRes').innerHTML='';$('heard').textContent='';$('dCnt').textContent='0';updRecBtns();render()}
@@ -841,6 +942,7 @@ function renderList(){
     return ws.map((w,k)=>`<span class="${c[k]==='o'?'ok':c[k]==='n'?'near':'miss'}">${esc(w)}</span>`).join(' ')};
   $('segs').innerHTML=segs.map((s,i)=>{const v=sc[key(i)],h=mode==='D'&&V.d[key(i)]==null&&!(i===ci&&checked);
     return `<li class="seg ${i===ci?'cur':''}" data-i="${i}" tabindex="0"><span class="t">${tfmt(s.start)}</span><span class="x ${h?'hide':''}" ${h?'aria-label="Câu chưa chép"':''}>${h?esc(s.text):words(s.text,wc[key(i)])}</span><span class="p ${v>=80?'ok':''}">${v!=null?v+'%':''}</span></li>`}).join('');
+  updWrongBtn();
   const n=segs.filter((s,i)=>sc[key(i)]!=null).length;$('vStat').textContent=`${n}/${segs.length} câu đã ${mode==='D'?'chép':'nói'}`;
   const el=$('segs').children[ci],L=$('segs');if(el){const top=el.offsetTop-L.offsetTop;if(top<L.scrollTop||top>L.scrollTop+L.clientHeight-60)L.scrollTop=top-L.clientHeight/3}
 }
@@ -1025,6 +1127,7 @@ document.addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.g
 document.addEventListener('mousedown',e=>{const b=e.target.closest('button');if(b&&!b.closest('.lib'))e.preventDefault()});
 document.addEventListener('keydown',e=>{
   if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if($('wDlg').open)return;
   const t=e.target,typing=t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&!/^(checkbox|radio|button)$/.test(t.type));
   if(e.key==='Escape'&&e.target.id==='dIn'){e.preventDefault();(e.shiftKey?$('dSlow'):$('dPlay')).click();return}
   if(e.key==='Tab'&&!e.shiftKey&&e.target.id==='dIn'&&!checked&&segs.length){e.preventDefault();$('dHint').click();return}
