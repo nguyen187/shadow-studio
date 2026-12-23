@@ -1,0 +1,26 @@
+/* Tab Hội thoại, only for the small local model (Claude does not need it). Loaded before talk.js; both functions are in window.
+   tLocalJudge(goals, open, line, ask) -> the numbers of the goals that the newest line reaches. goals = scenario.goals, open = numbers not done yet,
+   ask(messages, extra) -> text (tAsk). It picks from a list, as asked yes/no per goal the model answers all the same way. A second, differently
+   built question must agree; it is asked only when the first one finds something. Measured by tests/content/check.mjs and fix.mjs. */
+const tLocalJudge=(()=>{
+  const SM='greeted or made small talk',EL='something else',L='ABCDE',key=g=>g.replace(/, for example .*$/,'');
+  const SHIRT=['asked about the size of the shirt','asked to try the shirt on','said which color they want'],PLAY=['said what sport they like','said how often they play','invited the other person to play'],PLAY2=['said what sport they like, for example tennis','said how often they play, for example every week','invited the other person to play'];
+  const EX=[[0,'have bigger one or not',[0]],[0,'this shirt make from what',[4]],[0,'hello this shop is very big',[3]],[1,'two time a week',[1]],[1,'i am tired after work',[4]],[1,'i like tennis you go play with me on sunday',[0,2]],[0,'i want put it on first ok',[1]],[0,'how much money is it',[4]]];
+  const HEAD='A learner of English talks in broken English: words are missing, tenses are wrong, and questions may have no question word order. Go by what they mean. ';
+  const q=(sys,menu,name,goals,line)=>[{role:'system',content:HEAD+sys},...EX.flatMap(([k,l,a])=>{const g=k?(name===L?PLAY:PLAY2):SHIRT;return[{role:'user',content:menu(g)+'\n\nNEW: '+l},{role:'assistant',content:JSON.stringify({does:a.map(i=>name===L?L[i]:[...g.map(key),SM,EL][i])})}]}),{role:'user',content:menu(goals)+'\n\nNEW: '+line}];
+  const run=async(ask,messages,names)=>{const j=JSON.parse(await ask(messages,{temperature:0,format:{type:'object',properties:{does:{type:'array',items:{type:'string',enum:names}}},required:['does']}}));return names.map((n,i)=>i).filter(i=>j.does.includes(names[i]))};
+  return async(goals,open,line,ask)=>{const g=goals.map(x=>x[1]);
+    const words=[...g.map(key),SM,EL],a=(await run(ask,q('From the list, pick what the NEW words do, one or more. Pick a thing only if the meaning really matches it: something else on a similar topic is "something else".',x=>[...x,SM,EL].map(y=>'- '+y).join('\n'),words,g,line),words)).filter(i=>open.includes(i));
+    if(!a.length)return a;
+    const b=await run(ask,q('List the letters of everything the NEW words do. Use A, B or C only if the meaning really matches it: something else on a similar topic is E.',x=>[...x,'greeted, thanked or made small talk','said or asked something else'].map((y,i)=>L[i]+': '+y).join('\n'),L,g,line),[...L]);
+    return a.filter(i=>b.includes(i))}})();
+/* tSafe(said, better): false when a correction of the local model does more than fix grammar (new or lost words, "not" or "since" lost, only a contraction). */
+const tSafe=(()=>{
+  const IRR='go went gone|come came|buy bought|say said told tell|meet met|take took taken|get got|make made|do did done does|have has had|is are was were am be been|see saw seen|give gave given|leave left|lose lost|find found|send sent|write wrote written|run ran|break broke broken|speak spoke spoken|know knew known|think thought|feel felt|pay paid|begin began|eat ate|drink drank|sleep slept|build built|bring brought|teach taught|forget forgot forgotten|choose chose|wake woke|person people|child children|man men|woman women|good better best well|bad worse worst|many much|this these|that those|very really'.split('|').map(x=>x.split(' '));
+  const SMALL=new Set("a an the some any of to in on at for from by with about as like than and but so or if that it its there i you he she we they me him her us them my your his our their this these those is are was were am be been being do does did have has had will would can could should must may might need not no more most much many lot lots very really since ago already yet still also too up out back one piece who which what when where how why because although though during into onto over under between before after until while well just only go going get got let such other another each every both then here".split(' '));
+  const kin=(a,b)=>{let p=0;while(p<a.length&&a[p]===b[p])p++;return a===b||(p>=Math.max(3,Math.min(a.length,b.length)-2)&&Math.max(a.length,b.length)-p<=4)||IRR.some(g=>g.includes(a)&&g.includes(b))};
+  const words=x=>x.toLowerCase().replace(/[’]/g,"'").replace(/can't/g,'can not').replace(/won't/g,'will not').replace(/n't\b/g,' not').replace(/'s\b/g,' is').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'d\b/g,' would').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+  return (said,better)=>{const a=words(said),b=words(better),has=(l,...w)=>w.some(x=>l.includes(x)),NEG=['no','not','never'];
+  return a.join()!==b.join()&&a.every(w=>SMALL.has(w)||b.some(x=>kin(w,x)))&&b.every(w=>SMALL.has(w)||a.some(x=>kin(w,x)))&&has(a,...NEG)===has(b,...NEG)&&(!has(a,'since')||has(b,'since','for'))};
+})();
+if(typeof window!=='undefined')Object.assign(window,{tLocalJudge,tSafe});

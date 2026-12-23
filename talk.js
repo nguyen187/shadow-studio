@@ -228,7 +228,7 @@ function tResume(){
   tRunView();$('tTxt').value=o.retry?o.retry.said:'';const todo=[];let i=0;
   for(const m of T.msgs){if(m.role==='assistant')tFill(tBubble(),m.content);else if(m.role==='user'&&T.turns[i]){const t=T.turns[i++],{fx}=tMe(t);if(t.better)tShowFix(t,fx);else if(!t.checked)todo.push([t,fx])}}
   tScroll();tSt('idle',o.retry?'Câu cuối chưa gửi được. Bấm Gửi, hoặc Nói lại.':'Bấm Nói để tiếp tục, hoặc 🔊 để nghe lại câu cuối.');
-  const run=T.run;if(todo.length)T.q=(async()=>{await tJudge(run);for(const [t,fx] of todo){for(let r;r=T.reply;)await r;await tFix(t,fx,run)}})()}
+  const run=T.run;if(todo.length)T.q=(async()=>{await tJudge(run,...todo.map(x=>x[0]));for(const [t,fx] of todo){for(let r;r=T.reply;)await r;await tFix(t,fx,run)}})()}
 $('tOpen').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.o==='go')tResume();else{tDrop();tPick()}};
 /* Shows that the partner is thinking until it starts to talk. There is no time limit: a slow answer still counts. */
 function tThink(k){const t0=now(),d=document.createElement('div');d.className='msg ai think';d.setAttribute('aria-label','Đang nghĩ');d.innerHTML='<i></i><i></i><i></i>';$('tChat').append(d);tScroll();tSt('wait','Đang nghĩ…');
@@ -241,15 +241,15 @@ async function tReply(messages,{turn,fx,undo}){
   T.ending=over;if(over)tGoals();   // the goodbye is coming by itself: no button needed
   tThink(k);T.undo=undo&&(()=>{v.drop();undo()});
   // Corrections and goal checks wait until no reply is streaming, so they never slow the reply down.
-  const later=()=>{if(!turn)return;const jd=judged;T.q=T.q.then(async()=>{for(let r;r=T.reply;)await r;if(run!==T.run)return;if(!jd)await tJudge(run);for(let r;r=T.reply;)await r;await tFix(turn,fx,run)}).catch(()=>{})};
+  const later=()=>{if(!turn)return;const jd=judged;T.q=T.q.then(async()=>{for(let r;r=T.reply;)await r;if(run!==T.run)return;if(!jd)await tJudge(run,turn);for(let r;r=T.reply;)await r;await tFix(turn,fx,run)}).catch(()=>{})};
   const commit=T.cut=()=>{if(saved)return;saved=true;if(v.text)T.msgs.push(v.msg={role:'assistant',content:v.text});T.over=over;tSave();later()};
   T.skip=()=>{ctl.abort();v.stop();if(saved)tSave();else commit()};
   tPlayed(v);
   let free;const mine=T.reply=new Promise(r=>free=r),end=()=>{if(T.reply===mine)T.reply=null;free()};
   try{
-    if(last&&T.engine!=='claude'){judged=true;await tJudge(run);if(k!==T.tok)return;over=T.ending=late();if(over)tGoals()}   // the local model does one thing at a time: check the last goal first
+    if(last&&T.engine!=='claude'){judged=true;await tJudge(run,turn);if(k!==T.tok)return;over=T.ending=late();if(over)tGoals()}   // the local model does one thing at a time: check the last goal first
     if(last&&!judged){judged=true;v.hold=true;const c2=new AbortController();ctl.signal.addEventListener('abort',()=>c2.abort());
-      const first=tStream(messages,d=>{if(!over)v.add(d)},c2.signal);first.catch(()=>{});await tJudge(run);if(k!==T.tok)return;
+      const first=tStream(messages,d=>{if(!over)v.add(d)},c2.signal);first.catch(()=>{});await tJudge(run,turn);if(k!==T.tok)return;
       if(late()){over=T.ending=true;tGoals();c2.abort();v.reset();v.hold=false;await tStream(bye,v.add,ctl.signal)}else{v.hold=false;v.pump();await first}}
     else await tStream(over?bye:messages,v.add,ctl.signal);
     if(k!==T.tok||saved)return;v.close();commit()}
@@ -258,8 +258,11 @@ async function tReply(messages,{turn,fx,undo}){
     if(!turn){v.reset();v.add('Hello! How can I help you today?');v.close();commit();return}
     T.cut=T.skip=T.undo=null;T.ending=false;v.drop();undo();tGoals();tSt('idle','Máy không trả lời được: '+e.message+'. Bấm Gửi để thử lại.')}
   finally{end()}}
-async function tJudge(run){
+/* turns: the newest ones, not judged yet. */
+async function tJudge(run,...turns){
   const s=T.sc,open=s.goals.map((g,i)=>i).filter(i=>!T.done[i]&&!T.touched[i]);if(!open.length)return;
+  if(T.engine!=='claude'){   // the local model reads one line at a time
+    try{for(const t of turns){const left=open.filter(i=>!T.done[i]&&!T.touched[i]);if(!left.length)break;const hit=await tLocalJudge(s.goals,left,t.said,tAsk);if(run!==T.run)return;hit.forEach(i=>{if(!T.touched[i])T.done[i]=true})}tGoals();tSave()}catch(e){}return}
   const props={};open.forEach(i=>props['g'+i]={type:'boolean'});
   try{const j=JSON.parse(await tAsk([{role:'system',content:`These are all the lines one speaker (a ${s.me}) said, in broken English. For each goal answer true only if one of these lines clearly does it, otherwise false.\n`+open.map(i=>`g${i}: the speaker ${s.goals[i][1]}`).join('\n')},{role:'user',content:T.turns.map(t=>'- '+t.said).join('\n')}],{temperature:0,format:{type:'object',properties:props,required:Object.keys(props)}}));
     if(run!==T.run)return;open.forEach(i=>{if(j['g'+i]===true&&!T.touched[i])T.done[i]=true});tGoals();tSave()}catch(e){}}
@@ -270,7 +273,8 @@ async function tFix(turn,el,run){
   try{const cl=T.engine==='claude',F={temperature:0,careful:true,format:{type:'object',properties:{better:{type:'string'},...(cl?{why:{type:'string'},vi:{type:'string'}}:{})},required:['better']}};
     const j=JSON.parse(await tAsk([{role:'system',content:X.fixRules+' Never answer the sentence.'+(cl?' '+X.fixWhy:'')},
       ...TFIX.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({better:b})}]),{role:'user',content:turn.said}],F));
-    turn.checked=true;const b=String(j.better||'').trim(),r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)){if(run===T.run)tSave();return}
+    turn.checked=true;let b=String(j.better||'').trim();if(!cl&&b&&!tSafe(turn.said,b))b='';   // the local model sometimes rewrites instead of correcting
+    const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)){if(run===T.run)tSave();return}
     turn.better=b;turn.why=cl?String(j.why||''):'';turn.vi=cl?String(j.vi||''):'';   // the small local model explains grammar wrongly too often
     if(X.keep)X.keep(turn,T.sc);
     if(run!==T.run)return;
@@ -285,7 +289,7 @@ $('talk').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if
 $('tChat').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.blur .tx'))e.target.closest('.msg').classList.remove('blur')});
 $('tEnd').onclick=()=>{
   const p=T.sc&&!T.over&&!T.cut&&T.hear&&T.hear.peek(),run=T.run;if(T.cut)T.skip();tStop();
-  if(p){const turn={...p,better:''},{fx}=tMe(turn);T.turns.push(turn);T.msgs.push({role:'user',content:p.said});T.retry=null;T.q=T.q.then(async()=>{await tJudge(run);await tFix(turn,fx,run)}).catch(()=>{})}   // the sentence being said counts
+  if(p){const turn={...p,better:''},{fx}=tMe(turn);T.turns.push(turn);T.msgs.push({role:'user',content:p.said});T.retry=null;T.q=T.q.then(async()=>{await tJudge(run,turn);await tFix(turn,fx,run)}).catch(()=>{})}   // the sentence being said counts
   if(T.turns.length)tFinish();else tPick()};
 async function tFinish(){
   if(!T.sc)return;tStop();T.over=true;const k=T.tok,s=T.sc;tShow('tRun');tSt('','Đang tổng kết…');
