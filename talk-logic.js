@@ -1,0 +1,66 @@
+/* Tab Hội thoại: the parts that only compute (no page, no microphone), so tests/talk can run them in node.
+   Loaded before talk.js as a classic script; everything is in window.TalkLogic. */
+{
+/* ---------- text of the partner ---------- */
+const tStrip=x=>x.replace(/\*[^*]*\*|\([^)]*\)/g,' ').replace(/^\s*(?:(?:Mr|Mrs|Ms|Dr)\.? )?[A-Z][\w ]{0,15}:\s/,'').replace(/[*_#"“”]/g,'').replace(/\p{Extended_Pictographic}|\uFE0F/gu,'').replace(/\s+/g,' ').trim();
+const tHold=x=>{if((x.split('*').length-1)%2)x=x.slice(0,x.lastIndexOf('*'));const p=x.lastIndexOf('(');return p>x.lastIndexOf(')')?x.slice(0,p):x};   // hold back an unfinished *action* or (note)
+/* End of the first whole sentence at or after i, or -1. */
+function tSentence(t,i){const re=/[.!?…]+['’)]*\s+/g;re.lastIndex=i;for(let m;m=re.exec(t);){if(!/(?:^|[\s(])(?:Mr|Mrs|Ms|Dr|St|No|vs|etc|[A-Za-z]|[a-z]\.[a-z])\.\s*$/.test(t.slice(i,re.lastIndex)))return re.lastIndex}return-1}
+
+/* ---------- end of the learner's turn ---------- */
+const OPEN_WORDS=new Set('a an the my your his our their its and but or nor because cause if unless although though while whereas than as so to of into onto between without until um uh umm uhm er erm ah hmm hm mm mhm very i we they who whose which every am gonna wanna want need think guess maybe perhaps would should could must might may cannot'.split(' '));
+const PREP=/^(with|for|from|at|in|on|about|by|like|is|are|was|were|can|will|do|does|did|have|has)$/;   // these may end a question or a short answer, not a statement
+/* How long to wait in silence before the turn ends: short when the words could be a finished sentence, long when they cannot. */
+const SHORT=1600,LONG=3000;
+function endWait(text){
+  const t=text.toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim(),w=t.split(' '),z=w[w.length-1];if(!t)return LONG;
+  if(/(^| )(let me (think|see)|let's see|you know|i mean|how (do|can|should) i say|hold on|(just )?a (moment|second|minute)|well|actually|basically|first|second)$/.test(t)&&!/(^| )(very|as|pretty|quite|really|works?|do|go|went) (well|first)$/.test(t))return LONG;
+  if(/( think| guess| hope) so$|^(i|we|you|they|yes i|yes we|no i|no we|of course i) (would|should|could|must|might|may|can|will|do|did|am|are|have|was|were)( not)?$|^me and you$|(^| )(you|do|if you) want$/.test(t))return SHORT;
+  if(OPEN_WORDS.has(z)||/'(m|ll|ve|d|re)$/.test(z)||/^(it|that|there|he|she|what|where|who|how|let|here)'s$/.test(z))return LONG;
+  if(PREP.test(z)&&!/(^|and |so |but |well |yes |no )(what|where|who|which|how|when|do|does|did|is|are|can|could|would|have|has|will|yes|no|it|he|she|there|this|that|they)\b/.test(t))return LONG;
+  return SHORT}
+
+/* ---------- sound of the learner ----------
+   Fed with microphone levels, it keeps the sounds that lasted. Reaction time = from the end of the partner's voice to the
+   start of the sound that became the first words, so clicks, coughs and the partner's own echo do not count. */
+const GAP=600,MIN=140,WORD=100;   // ms: a longer pause starts a new sound; shorter sounds are noise; nobody says a word faster
+/* cal: {thr, ratio} from the microphone check. lead: ms ignored after opening at t0. noise: the room level so far. */
+function Sound(t0,{cal,lead=250,noise=0.004}={}){
+  const S={t0,noise,list:[],loudAt:0,onset:0,loud:false,seen:0},levels=[],base=cal?cal.thr:0.008,ratio=cal?cal.ratio:3;let first=false;
+  S.level=(t,q)=>{
+    levels.push(q);if(levels.length>60)levels.shift();S.seen=Math.max(S.seen,q);
+    if(levels.length>=10){const s=[...levels].sort((a,b)=>a-b)[levels.length>>3];S.noise=s>S.noise?S.noise*0.9+s*0.1:s}   // the quiet moments of the last 3 s are the room
+    S.loud=t-t0>lead&&q>Math.max(base,S.noise*ratio);if(!S.loud)return false;
+    let s=S.list[S.list.length-1];if(!s||t-s.last>GAP)S.list.push(s={at:t-40,ms:0,last:t});
+    s.ms+=Math.min(60,t-s.last);s.last=t;if(s.ms>=MIN)S.loudAt=t;return true};
+  S.real=()=>S.list.filter(s=>s.ms>=MIN);
+  /* The first recognised words came at t: which sound were they? 0 = cannot tell, better no time than a wrong one. */
+  S.words=(t,n)=>{if(first)return S.onset;first=true;const need=250+WORD*(n-1);let next=t;
+    for(const s of S.real().reverse()){if(next-s.last>2000)break;if(t-s.at>=need)return S.onset=s.at;next=s.at}return 0};
+  /* Speaking time and long pauses of the turn, from its first to its last sound; null when they were not measured. */
+  S.fluency=(words,textAt)=>{const r=S.real().filter(s=>s.at>=S.onset&&s.at<=textAt);if(!S.onset||!r.length)return null;
+    const pauses=[];for(let i=1;i<r.length;i++){const g=r[i].at-r[i-1].last;if(g>1000)pauses.push(Math.round(g))}
+    const ms=r[r.length-1].last-S.onset-pauses.reduce((a,b)=>a+b,0);return ms>0&&words/ms*6e4<=300?{words,ms:Math.round(ms),pauses}:null};   // over 300 words a minute: the sound was only partly measured
+  return S}
+/* Several turns together. Under 4 s of speech is too little for a speed. */
+function fluencySum(list){const l=list.filter(Boolean);if(!l.length)return null;const ms=l.reduce((a,x)=>a+x.ms,0),words=l.reduce((a,x)=>a+x.words,0),p=l.flatMap(x=>x.pauses);
+  return{turns:l.length,wpm:ms>=4000?Math.round(words/ms*6e4):null,pauses:p.length,longest:p.length?Math.max(...p):0}}
+
+/* ---------- microphone check ---------- */
+const pct=(a,p)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(s.length*p))]};
+/* The sound limit between the room and the learner's voice, or null when the two are too close (or nothing was measured). */
+function calibrate(room,voice){if(!(voice>0.001)||voice<room*2)return null;
+  const thr=Math.min(0.05,Math.max(0.002,Math.min(voice*0.5,Math.max(room*1.5,Math.sqrt(Math.max(room,1e-4)*voice)))));return{thr,ratio:Math.min(3,Math.max(1.5,thr/Math.max(room,1e-4)))}}
+
+/* ---------- saved corrections ---------- */
+/* Right when every word that was wrong the first time is right now, and the rest is nearly right. compare: index.html */
+function grade(compare,better,wrong,said){const r=compare(better,said),was=compare(better,wrong),key=was.st.map((s,i)=>s==='ok'?-1:i).filter(i=>i>=0);
+  return{r,ok:r.score>=80&&key.every(i=>r.st[i]==='ok')&&(!was.extra||!r.extra)}}
+const DAYS=[1,3,7,16,35,60];   // days until the next review after the 1st, 2nd… right answer in a row
+/* {box, due} after an answer. again: it was wrong earlier in this round. Practising before the due day changes nothing. */
+function schedule({box,due},ok,again,day){if(!ok)return{box:0,due:day};if(due>day)return{box,due};
+  const b=again?1:Math.min(box+1,DAYS.length);return{box:b,due:day+DAYS[b-1]}}
+
+const L={tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
+if(typeof window!=='undefined')window.TalkLogic=L;else module.exports=L;
+}

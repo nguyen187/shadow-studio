@@ -47,12 +47,24 @@ Two modes only.
 
 ### Hội thoại: goal-oriented conversation (localhost only)
 
-Pick a situation (hotel booking, job interview, data engineer interview, restaurant, …). The other person speaks first; the microphone opens when they finish, and your turn ends after 2.5 s of silence or with `Space`. You can also type. Each situation has three goals, ticked as you reach them (click one to correct it). The app shows how long you took to start speaking, a corrected version of sentences with mistakes, and a summary compared with your last run.
+Pick a situation (hotel booking, job interview, stand-up meeting, …; filter by category) or write your own with **Tự viết tình huống**: who the partner is, where, and up to three goals. A warm-up screen shows the goals and useful phrases to listen to and repeat. Then the partner speaks first and the microphone opens when they finish. You can also type.
+
+- **Kiểm tra micro và loa** (about 15 s): run it once in the browser you use, and again after changing microphone, headphones or room. It measures the room, how much of the partner's voice reaches the microphone and your own voice, says what to change, and stores the sound limit used for reaction times. **Chép kết quả** copies the numbers only, never what you said.
+- **Your turn** ends by itself after about 1.6 s of silence when your sentence sounds finished, or 3 s when it stops on a word like *and*, *to* or *um*. A thin bar runs out before that; keep talking to cancel it. `Space` ends the turn at once, and interrupts the partner while they speak.
+- **Reaction time** runs from the end of the partner's voice to the start of your first words. When it can't be measured (typed answer, interrupted partner, no clear sound), it is left out.
+- **Goals** are ticked as you reach them; click one to correct it. Reaching the last one ends the conversation with a goodbye.
+- **The summary** shows your average reaction time, words per minute while speaking, pauses over 1 s, corrected sentences, and a line of recent runs. **Nói lại nhanh hơn** repeats the situation with a time target about 10% under your last average.
+- **Sổ câu sai** keeps the corrected sentences. Say the right one from memory; correct answers come back after 1, 3, 7, 16, 35, then 60 days.
+- An unfinished conversation can be continued for a day (**Tiếp tục cuộc trước**), also after a reload.
+
+Progress, corrections and your own situations stay in this browser. The page is `talk.js` (conversation), `talk-review.js` (corrections, progress, own situations), `talk-check.js` (microphone check), `talk-logic.js` (pure functions) and `talk-scenarios.js`. Test the logic with `node --test tests/talk/`.
 
 `serve.py` answers `/api/talk`:
 
-- **Claude**, through the `claude` command (Claude Code) and its login on this Mac. It runs with no tools or settings and saves no session. What you say is sent to Anthropic as text and counts toward that account's usage. If the login has expired, run `claude auth login`, then click the tab again.
+- **Claude** (Sonnet), through the `claude` command (Claude Code) and its login on this Mac. It runs with no tools or settings and saves no session. What you say is sent to Anthropic as text and counts toward that account's usage. Two processes are kept ready so replies start in about 1.5 to 2 s; they use about 260 MB each and stop after 5 idle minutes. If the login has expired, run `claude auth login`; the server notices by itself.
 - **A local Ollama model** (`ollama pull gemma3:4b`) when Claude can't answer. It stays on this Mac but corrects less reliably. Force it with `SHADOW_TALK_ENGINE=ollama`; choose the model with `SHADOW_TALK_MODEL=name:tag`.
+
+Test the server with `python3 -m unittest tests.test_serve` (stubs only, no login or network).
 
 ### Exact sentence cuts: `tools/shadow-align` (any browser, Safari included)
 

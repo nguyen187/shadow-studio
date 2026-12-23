@@ -136,6 +136,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
         <p class="hint" style="margin:6px 0">Máy đóng vai người đối diện và nói trước. Bạn đáp ngay bằng tiếng Anh để hoàn thành các mục tiêu. App đo bạn mất bao lâu mới mở miệng.</p>
         <div class="row"><span class="hint">Độ khó</span> <select id="tLv" class="reps" style="margin:0" aria-label="Độ khó"><option value="easy">Dễ</option><option value="mid">Vừa</option><option value="hard">Khó</option></select>
           <label class="hint"><input type="checkbox" id="tHide"> Che chữ của máy, chỉ nghe</label></div>
+        <div id="tOpen"></div>
         <div id="tMore"></div>
         <div class="tcats" id="tCats" role="group" aria-label="Lọc tình huống" hidden></div>
         <div class="tsc" id="tScs"></div>
@@ -154,6 +155,7 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
       <div id="tDone" hidden></div>
       <div id="tBook" hidden></div>
       <div id="tMine" hidden></div>
+      <div id="tMicro" hidden></div>
     </div>
 
     <div class="desk">
@@ -1243,7 +1245,7 @@ const h=location.hash.slice(1);
 if(/^[\w-]{11}$/.test(h))openVideo(h);else{const r=LS.get('studio:recent',[]);if(r[0])openVideo(r[0]);else{$('libBox').hidden=false;$('libBtn').setAttribute('aria-expanded','true');renderLib();render()}}
 }
 </script>
-<script src="talk-scenarios.js"></script><script src="talk.js"></script><script src="talk-review.js"></script>
+<script src="talk-scenarios.js"></script><script src="talk-logic.js"></script><script src="talk.js"></script><script src="talk-review.js"></script><script src="talk-check.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <div id="scanWrap" class="scanw" hidden></div>
 </body></html>
