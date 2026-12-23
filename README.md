@@ -47,17 +47,18 @@ Two modes only.
 
 ### Hội thoại: goal-oriented conversation (localhost only)
 
-Pick a situation (hotel booking, job interview, stand-up meeting, …; filter by category) or write your own with **Tự viết tình huống**: who the partner is, where, and up to three goals. A warm-up screen shows the goals and useful phrases to listen to and repeat. Then the partner speaks first and the microphone opens when they finish. You can also type.
+Pick a situation (hotel booking, job interview, stand-up meeting, …; filter by category) or write your own with **Tự viết tình huống**: who the partner is, where, and up to three goals. A warm-up screen shows the goals and useful phrases to listen to and say (🎙 scores one try). Then the partner speaks first and the microphone opens when they finish. You can also type.
 
 - **Kiểm tra micro và loa** (about 15 s): run it once in the browser you use, and again after changing microphone, headphones or room. It measures the room, how much of the partner's voice reaches the microphone and your own voice, says what to change, and stores the sound limit used for reaction times. **Chép kết quả** copies the numbers only, never what you said.
 - **Your turn** ends by itself after about 1.6 s of silence when your sentence sounds finished, or 3 s when it stops on a word like *and*, *to* or *um*. A thin bar runs out before that; keep talking to cancel it. `Space` ends the turn at once, and interrupts the partner while they speak.
 - **Reaction time** runs from the end of the partner's voice to the start of your first words. When it can't be measured (typed answer, interrupted partner, no clear sound), it is left out.
-- **Goals** are ticked as you reach them; click one to correct it. Reaching the last one ends the conversation with a goodbye.
+- **Goals** are ticked as you reach them; click one to correct it. Reaching the last one ends the conversation with a goodbye. If the check finishes late, **Đã đủ mục tiêu: Kết thúc** appears next to the goals.
+- **Hỏi nhanh đáp nhanh** asks 8 short questions in a row, on the chosen category or situation, with a time target that follows your speed. Corrections come at the end. Its times are kept apart from the situations' times.
 - **The summary** shows your average reaction time, words per minute while speaking, pauses over 1 s, corrected sentences, and a line of recent runs. **Nói lại nhanh hơn** repeats the situation with a time target about 10% under your last average.
 - **Sổ câu sai** keeps the corrected sentences. Say the right one from memory; correct answers come back after 1, 3, 7, 16, 35, then 60 days.
 - An unfinished conversation can be continued for a day (**Tiếp tục cuộc trước**), also after a reload.
 
-Progress, corrections and your own situations stay in this browser. The page is `talk.js` (conversation), `talk-review.js` (corrections, progress, own situations), `talk-check.js` (microphone check), `talk-logic.js` (pure functions) and `talk-scenarios.js`. Test the logic with `node --test tests/talk/`.
+Progress, corrections and your own situations stay in this browser. The page is `talk.js` (conversation), `talk-review.js` (corrections, progress, own situations), `talk-check.js` (microphone check), `talk-drill.js` (reflex drill), `talk-logic.js` (pure functions) and `talk-scenarios.js`. Test the logic with `node --test tests/talk/`.
 
 `serve.py` answers `/api/talk`:
 

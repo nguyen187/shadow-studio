@@ -35,8 +35,8 @@ function Sound(t0,{cal,lead=250,noise=0.004}={}){
     s.ms+=Math.min(60,t-s.last);s.last=t;if(s.ms>=MIN)S.loudAt=t;return true};
   S.real=()=>S.list.filter(s=>s.ms>=MIN);
   /* The first recognised words came at t: which sound were they? 0 = cannot tell, better no time than a wrong one. */
-  S.words=(t,n)=>{if(first)return S.onset;first=true;const need=250+WORD*(n-1);let next=t;
-    for(const s of S.real().reverse()){if(next-s.last>2000)break;if(t-s.at>=need)return S.onset=s.at;next=s.at}return 0};
+  S.words=(t,n)=>{if(first)return S.onset;first=true;const need=250+WORD*(n-1);let next=t,at=0;
+    for(const s of S.real().reverse()){if(next-s.last>2000)break;at=next=s.at;if(t-at>=need)break}return S.onset=at};   // no earlier sound: it must be this one, even if the words came quickly
   /* Speaking time and long pauses of the turn, from its first to its last sound; null when they were not measured. */
   S.fluency=(words,textAt)=>{const r=S.real().filter(s=>s.at>=S.onset&&s.at<=textAt);if(!S.onset||!r.length)return null;
     const pauses=[];for(let i=1;i<r.length;i++){const g=r[i].at-r[i-1].last;if(g>1000)pauses.push(Math.round(g))}
@@ -61,6 +61,26 @@ const DAYS=[1,3,7,16,35,60];   // days until the next review after the 1st, 2nd�
 function schedule({box,due},ok,again,day){if(!ok)return{box:0,due:day};if(due>day)return{box,due};
   const b=again?1:Math.min(box+1,DAYS.length);return{box:b,due:day+DAYS[b-1]}}
 
-const L={tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
+/* ---------- reflex drill ---------- */
+const plain=t=>String(t).toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim(),parse=x=>{if(typeof x!=='string')return x;try{return JSON.parse(x)}catch(e){return null}};
+/* The model's questions, cleaned: no empty, repeated or overlong ones. null when fewer than 5 are usable. */
+function questionList(raw,max=8){const j=parse(raw),seen=new Set(),out=[];for(const x of j&&Array.isArray(j.questions)?j.questions:[]){
+    if(typeof x!=='string')continue;const q=x.replace(/^\s*(\d+[.)]|[-•*])\s*/,'').replace(/\s+/g,' ').trim(),p=plain(q);if(!p||q.length>140||seen.has(p))continue;seen.add(p);out.push(/[?!.]$/.test(q)?q:q+'?')}
+  return out.length>=5?out.slice(0,max):null}
+/* The model's corrections matched to the answers by number. One that is missing, doubled, empty or closer to another answer
+   counts as missing, never as a correction of the wrong answer. fixes[i]: null = nothing to fix or missing. */
+function pickFixes(raw,said,compare){
+  const j=parse(raw),list=j&&Array.isArray(j.answers)?j.answers:[],by=new Map(),W=said.map(s=>new Set(plain(s).split(' ')));
+  for(const x of list)if(x&&Number.isInteger(x.n)&&typeof x.better==='string'&&plain(x.better))by.set(x.n,by.has(x.n)?null:x);
+  const alike=(b,w)=>{const s=new Set(plain(b).split(' '));let n=0;for(const x of s)if(w.has(x))n++;return n/Math.max(1,s.size+w.size-n)};let missing=0;
+  const fixes=said.map((s,i)=>{const x=by.get(i+1),a=x?alike(x.better,W[i]):0;if(!x||a<0.2||W.some((w,k)=>k!==i&&alike(x.better,w)>a)){missing++;return null}
+    const r=compare(x.better,s);return r.score===100&&!r.extra?null:{better:x.better.trim(),why:String(x.why||'').trim(),vi:String(x.vi||'').trim()}});
+  return{fixes,missing}}
+const LOW=1,HIGH=6,tenth=x=>Math.round(Math.min(HIGH,Math.max(LOW,x))*10)/10;
+/* Seconds allowed for the next answer: about 8% less after an answer in time, 10% more after a slow one. react null: not measured. */
+const nextTarget=(t,react)=>react==null?tenth(t):tenth(react<=t?Math.min(t*0.92,t-0.1):Math.max(t*1.1,t+0.1));
+const startTarget=reacts=>{const l=reacts.slice(-5);return l.length?tenth(l.reduce((a,b)=>a+b,0)/l.length):4};
+
+const L={questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
 if(typeof window!=='undefined')window.TalkLogic=L;else module.exports=L;
 }

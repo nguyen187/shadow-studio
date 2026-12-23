@@ -36,6 +36,7 @@ test('a click, a cough and the echo tail are not the onset',()=>{
   near(run([[500,0.002],[300,0.2],[1200,0.002],[500,0.1]]).words(2500,1),2000);
   near(run([[200,0.1],[1800,0.002],[500,0.1]]).words(2500,1),2000)});
 test('a pause before the first recognised words keeps the real start',()=>{near(run([[1000,0.002],[500,0.1],[800,0.002],[300,0.1]]).words(2600,4),1000)});
+test('words that come very quickly still belong to the only sound',()=>{near(run([[1000,0.002],[250,0.1]]).words(1250,3),1000)});
 test('steady room noise is not speech, speech over it is',()=>{const S=run([[3000,0.03]],{noise:0.03});assert.equal(S.loudAt,0);const R=run([[3000,0.03],[600,0.2]],{noise:0.03});near(R.words(3600,2),3000)});
 test('no usable sound gives no time',()=>{assert.equal(run([[3000,0.001]]).words(3000,2),0);assert.equal(run([[1000,0.001],[60,0.2],[600,0.001]]).words(1660,1),0)});
 test('a quiet voice counts after the microphone check',()=>{const cal=L.calibrate(0.0008,0.007);assert.equal(run([[1000,0.0008],[600,0.007]]).words(1600,2),0);near(run([[1000,0.0008],[600,0.007]],{cal}).words(1600,2),1000)});

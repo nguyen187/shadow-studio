@@ -64,7 +64,7 @@ function result(said,react){
   $('dTxt').blur();$('dForm').hidden=true;$('tBook').querySelector('[data-b=show]').hidden=true;
   mic(ok?'✓ Đúng'+(react!=null?', mở miệng sau '+s1(react):'')+'.':(said?'Chưa đúng. ':'')+'Nghe rồi nói theo, câu này sẽ quay lại.',d.ids.length?'Câu tiếp':'Xem kết quả','hot');
   X.speak(x.better,0.9)}
-X.space=()=>{if($('tBook').hidden||!D)return false;press();return true};
+X.spaces.push(()=>{if($('tBook').hidden||!D)return false;press();return true});
 $('tBook').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.b;
   if(a==='due')drill(due().map(x=>x.id));else if(a==='all')drill(book().map(x=>x.id));else if(a==='book')openBook();else if(a==='back'||a==='pick'){D=null;X.pick()}
   else if(a==='show'){X.stop();result('',null)}
@@ -72,8 +72,8 @@ $('tBook').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 
 /* ---------- picker extras ---------- */
 X.onPick=()=>{const n=due().length,all=book().length;
-  $('tMore').innerHTML=`<div class="row"><button class="btn${n?' hot':''}" data-m="book">Sổ câu sai${n?`: ${n} câu đến hạn`:all?` (${all})`:''}</button><button class="btn" data-m="new">＋ Tự viết tình huống</button>${X.check?'<button class="btn" data-m="check">Kiểm tra micro và loa</button>':''}</div>${X.check&&!LS.get('studio:talkmic',null)?'<p class="hint" style="margin:0">Nên kiểm tra micro và loa một lần trước khi nói, để app đo phản xạ đúng.</p>':''}`+X.chart(allRuns(),'Phản xạ, mọi tình huống')};
-$('tMore').onclick=e=>{const b=e.target.closest('[data-m]');if(b)({book:openBook,check:()=>X.check(),new:()=>form(null)})[b.dataset.m]()};
+  $('tMore').innerHTML=`<div class="row">${X.fast?'<button class="btn" data-m="fast">⚡ Hỏi nhanh đáp nhanh</button>':''}<button class="btn${n?' hot':''}" data-m="book">Sổ câu sai${n?`: ${n} câu đến hạn`:all?` (${all})`:''}</button><button class="btn" data-m="new">＋ Tự viết tình huống</button>${X.check?'<button class="btn" data-m="check">Kiểm tra micro và loa</button>':''}</div>${X.check&&!LS.get('studio:talkmic',null)?'<p class="hint" style="margin:0">Nên kiểm tra micro và loa một lần trước khi nói, để app đo phản xạ đúng.</p>':''}`+X.chart(allRuns(),'Phản xạ, mọi tình huống')};
+$('tMore').onclick=e=>{const b=e.target.closest('[data-m]');if(b)({book:openBook,check:()=>X.check(),new:()=>form(null),fast:()=>X.fast(X.cat())})[b.dataset.m]()};
 
 /* ---------- the learner's own scenarios: free text, so always escaped on the page and quoted as data for the model ---------- */
 const own=()=>LS.get('studio:talkmine',[]);
@@ -88,8 +88,8 @@ X.ready=id=>(async()=>{const m=own().find(x=>x.id===id);if(!m||(m.en&&m.en.lengt
       ...GOALS.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({en:b})}]),{role:'user',content:g}],{temperature:0,format:{type:'object',properties:{en:{type:'string'}},required:['en']}})).en).trim());
     LS.set('studio:talkmine',own().map(x=>x.id===id&&x.goals.join('|')===m.goals.join('|')?{...x,en}:x));
     if(T.sc&&T.sc.id===id)T.sc.goals=T.sc.goals.map((g,i)=>[g[0],en[i]||g[1]])}catch(e){}})();   // already talking: use them from now on
-X.prepTools=s=>s.mine?'<button class="btn" data-e="edit">Sửa</button><button class="btn" data-e="del">Xoá</button>':'';
-X.onPrep=(b,s)=>{if(b.dataset.e==='edit')form(s.id);else if(b.dataset.e==='del'&&sure(b)){LS.set('studio:talkmine',own().filter(x=>x.id!==s.id));X.pick()}};
+X.prepTools=s=>(X.fast?'<button class="btn" data-e="fast">⚡ Hỏi nhanh đáp nhanh</button>':'')+(s.mine?'<button class="btn" data-e="edit">Sửa</button><button class="btn" data-e="del">Xoá</button>':'');
+X.onPrep=(b,s)=>{if(b.dataset.e==='fast')X.fast(s);else if(b.dataset.e==='edit')form(s.id);else if(b.dataset.e==='del'&&sure(b)){LS.set('studio:talkmine',own().filter(x=>x.id!==s.id));X.pick()}};
 function form(id){
   const m=own().find(x=>x.id===id)||{vi:'',who:'',where:'',goals:[]},f=(n,l,v,max,ph,req)=>`<label>${l}<input name="${n}" maxlength="${max}" value="${esc(v||'')}" placeholder="${ph}" autocomplete="off"${req?' required':''}></label>`;
   X.stop();$('tMine').innerHTML=`<h2>${id?'Sửa tình huống':'Tự viết tình huống'}</h2><p class="hint" style="margin:6px 0">Viết tiếng Việt hay tiếng Anh đều được. Máy sẽ nói tiếng Anh.</p><form class="tform">

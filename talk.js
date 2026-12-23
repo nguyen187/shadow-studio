@@ -1,6 +1,7 @@
 /* Tab Hội thoại: goal-oriented talk with Claude or a local model (serve.py /api/talk). Classic script, loaded after the
    main one; everything shared comes from window.Studio (index.html). Saved corrections, progress and the learner's own
-   scenarios are in talk-review.js, the microphone check in talk-check.js: both plug into window.Talk. What only computes is in
+   scenarios are in talk-review.js, the microphone check in talk-check.js, the reflex drill in
+   talk-drill.js: they plug into window.Talk. What only computes is in
    talk-logic.js. */
 {
 const {$,esc,LS,toast,compare,getMic,rec,SR,enVoice,isTalk,enterTalk,leaveTalk,setTalkHandler}=window.Studio;
@@ -37,7 +38,7 @@ async function tCheck(){
     :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.'}
 
 /* ---------- screens ---------- */
-const PANES=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro'];
+const PANES=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast'];
 const tShow=X.show=id=>{for(const p of PANES)if($(p))$(p).hidden=p!==id;const f=$(id).querySelector('h2,[data-focus]');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}
   if($('talk').getBoundingClientRect().top<0)$('talk').scrollIntoView({block:'start'})};
 function setTalk(on){
@@ -50,7 +51,8 @@ function setTalk(on){
 const tHist=X.hist=id=>LS.get('studio:talkhist',{})[id]||[];
 const tLast=id=>tHist(id).findLast(x=>x.react!=null),s1=X.s1=x=>x.toFixed(1).replace('.',',')+'s';
 const tGoal=id=>{const l=tLast(id);return l&&l.react>=0.9?Math.max(0.8,Math.floor(l.react*9)/10):null};   // time target: 10% under the last average
-let cat=LS.get('studio:talkcat','');
+let cat=LS.get('studio:talkcat','');X.cat=()=>cat;X.catName=c=>(CATS.find(x=>x[0]===c)||[])[1];
+X.level=()=>{const k=$('tLv').value,l=TLV[k]||TLV.easy;return{key:k,text:l[0],rate:l[1]}};X.mic=async()=>!!SR&&getMic();X.spaces=[];   // spaces: what the Space key does outside a conversation
 const tPick=X.pick=()=>{tStop();T.sc=null;tShow('tPick');$('tLv').value=LS.get('studio:talklv','easy');$('tHide').checked=LS.get('studio:talkhide',false);
   const all=tAll(),cats=CATS.filter(c=>all.some(s=>s.cat===c[0])),chips=all.length>8&&cats.length>1;if(!chips||!cats.some(c=>c[0]===cat))cat='';
   $('tCats').hidden=!chips;$('tCats').innerHTML=[['','Tất cả'],...cats].map(c=>`<button class="btn${c[0]===cat?' on':''}" data-cat="${c[0]}" aria-pressed="${c[0]===cat}">${c[1]}</button>`).join('');
@@ -61,14 +63,23 @@ $('tCats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){cat=b.datase
 $('tLv').onchange=()=>LS.set('studio:talklv',$('tLv').value);$('tHide').onchange=()=>LS.set('studio:talkhide',$('tHide').checked);
 $('tScs').onclick=e=>{const c=e.target.closest('.card');if(c)tPrep(c.dataset.id)};
 const say=X.say=(t,l='Nghe')=>`<button class="btn say" data-say="${esc(t)}" aria-label="${l}">🔊</button>`;
+/* One spoken attempt at a warm-up phrase. */
+function tTry(b,phrase){
+  if(T.state==='wait')return;const mine=b.classList.contains('rec');if(mine){if(T.hear)T.hear.finish();return}
+  tUnlock();tStop();$('tPrep').querySelectorAll('[data-try].rec').forEach(x=>{x.classList.remove('rec');x.textContent='🎙'});
+  const out=b.closest('li').querySelector('.ptry'),end=h=>{T.state='';b.classList.remove('rec');b.textContent='🎙';out.innerHTML=h};
+  T.state='listen';b.classList.add('rec');b.textContent='■';out.textContent='Nói đi…';
+  tHear(0,{live(x,ms,loud){out.textContent=x||(loud?'Đang nghe…':'Nói đi…');if(!x&&!loud&&ms>10000&&T.hear)T.hear.finish()},closing(){T.state='wait'},
+    done(x){if(!x)return end('Chưa nghe ra chữ nào.');const r=compare(phrase,x);end(`<b class="${r.score>=90?'ok':''}">${r.score}</b> <span lang="en">${r.html}</span>`)},fail:m=>end(esc(m))})}
+X.spaces.push(()=>{const b=$('tPrep').hidden?null:$('tPrep').querySelector('[data-try].rec');if(b)b.click();return!!b});
 const tPrep=X.prep=id=>{
   tStop();const s=tAll().find(x=>x.id===id);if(!s)return tPick();const g=tGoal(id),ph=(s.phrases||[]).filter(p=>p&&p[0]);
   $('tPrep').innerHTML=`<h2>${esc(s.vi)}</h2><p class="hint">${esc(s.sub||'')}</p><p class="tcap">Bạn cần làm được</p><ol class="tgl">${s.goals.map(x=>`<li>${esc(x[0])}</li>`).join('')}</ol>`+
-    (ph.length?`<p class="tcap">Câu hữu ích: nghe rồi nói theo vài lần</p><ul class="tph">${ph.map(p=>`<li>${say(p[0])}<span><b lang="en">${esc(p[0])}</b><br><span class="hint">${esc(p[1]||'')}</span></span></li>`).join('')}</ul>`:'')+
+    (ph.length?`<p class="tcap">Câu hữu ích: nghe rồi nói theo vài lần</p><ul class="tph">${ph.map((p,i)=>`<li>${say(p[0])}${SR?`<button class="btn say" data-try="${i}" aria-label="Nói thử câu này">🎙</button>`:''}<span><b lang="en">${esc(p[0])}</b><br><span class="hint">${esc(p[1]||'')}</span><span class="ptry" role="status"></span></span></li>`).join('')}</ul>`:'')+
     (X.chart?X.chart(tHist(id),'Phản xạ ở tình huống này'):'')+
     `<div class="row"><button class="btn hot" data-go="0">Bắt đầu</button>${g?`<button class="btn" data-go="${g}">Nói nhanh hơn: mở miệng trong ${s1(g)}</button>`:''}<button class="btn" data-back>Tình huống khác</button>${X.prepTools?X.prepTools(s):''}</div>`;
   tShow('tPrep');if(s.mine&&X.ready)X.ready(id);
-  $('tPrep').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)tStart(id,+b.dataset.go);else if('back'in b.dataset)tPick();else if(X.onPrep)X.onPrep(b,s)}};
+  $('tPrep').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.try)tTry(b,ph[b.dataset.try][0]);else if(b.dataset.go)tStart(id,+b.dataset.go);else if('back'in b.dataset)tPick();else if(X.onPrep)X.onPrep(b,s)}};
 
 /* ---------- state, stop, speech out ---------- */
 const MIC={listen:['■ Nói xong <kbd>Space</kbd>','rec'],speak:['Ngắt lời <kbd>Space</kbd>',''],wait:['● Nói <kbd>Space</kbd>','pri']};
@@ -78,6 +89,7 @@ function tSt(state,text){
   if(state!=='listen')$('tBar').hidden=true;if(state!=='wait')tNoThink();
   if(text!=null)$('tSt').textContent=text}
 const tStop=X.stop=()=>{T.tok++;T.state='';T.cut=T.undo=null;if(T.ctl){T.ctl.abort();T.ctl=null}if(T.hear)T.hear.stop();tHush()};
+X.hush=()=>tHush();
 function tHush(){try{speechSynthesis.cancel()}catch(e){}if(T.hush)T.hush()}
 try{speechSynthesis.getVoices()}catch(e){}   // Safari and Chrome load the voices late: ask early
 /* Safari only lets a page talk and hear after a click: use the click on Bắt đầu for both. */
@@ -169,15 +181,15 @@ const tScroll=()=>{const c=$('tChat');c.scrollTop=c.scrollHeight};
 const tStart=X.start=async(id,target)=>{
   tStop();tUnlock();const s=tAll().find(x=>x.id===id),lv=$('tLv').value,L=TLV[lv]||TLV.easy;if(!s)return tPick();
   const tw=s.twists&&s.twists.length?s.twists[Math.floor(Math.random()*s.twists.length)]:'bring up an unexpected complication.';
-  Object.assign(T,{sc:s,lv,rate:L[1],target:target||0,turns:[],done:s.goals.map(()=>false),touched:[],over:false,run:T.run+1,q:Promise.resolve(),reply:null,heardAt:0,
+  Object.assign(T,{sc:s,lv,rate:L[1],target:target||0,turns:[],done:s.goals.map(()=>false),touched:[],over:false,ending:false,run:T.run+1,q:Promise.resolve(),reply:null,heardAt:0,
     msgs:[{role:'system',content:`You are ${s.role}. You are talking to a ${s.me}, who is learning English. This is spoken conversation: stay in character and reply with one or two short sentences, then ask at most one question. Plain words only: no lists, no emoji, no stage directions. Always use correct, natural English yourself, even with simple words. ${L[0]}${lv==='hard'?` Once in the conversation, after their first few answers: ${tw}`:''} Never correct or comment on their English. Do not call them sir or madam. If you do not understand, ask them to say it again. Never repeat a question you already asked: if they did not answer it, react to what they said and move on. ${s.facts?`Facts you know: ${s.facts} Do not give these facts before you are asked.`:'If you need details such as prices or times, make up simple ones and keep them the same.'}`}]});
   tRunView();
   const k=T.tok;tSt('wait','Cho phép micro nếu trình duyệt hỏi…');if(SR)await getMic();if(k!==T.tok)return;   // ask now, so the question never counts as reaction time
   if(s.open){T.msgs.push({role:'assistant',content:s.open});const v=tVoice();T.skip=()=>v.stop();tPlayed(v);v.add(s.open);v.close();return}
   tReply([...T.msgs,{role:'user',content:'Start the conversation now: greet me in one short sentence and ask your first question.'}],{})};
 function tRunView(){tShow('tRun');$('tTitle').textContent=T.sc.vi;$('tTgt').textContent=T.target?`Mục tiêu: mở miệng trong ${s1(T.target)}`:'';$('tChat').innerHTML='';$('tTxt').value='';tGoals()}
-function tGoals(){$('tGoals').innerHTML=T.sc.goals.map((g,i)=>`<li><button data-i="${i}" class="${T.done[i]?'done':''}" aria-pressed="${!!T.done[i]}" title="Bấm để đánh dấu hoặc bỏ dấu">${T.done[i]?'✓':'○'} ${esc(g[0])}</button></li>`).join('')}
-$('tGoals').onclick=e=>{const l=e.target.closest('button');if(!l||!T.sc)return;const i=+l.dataset.i;T.done[i]=!T.done[i];T.touched[i]=true;tGoals();tSave();$('tGoals').querySelectorAll('button')[i].focus()};   // touched: the judge leaves it alone
+function tGoals(){$('tGoals').innerHTML=T.sc.goals.map((g,i)=>`<li><button data-i="${i}" class="${T.done[i]?'done':''}" aria-pressed="${!!T.done[i]}" title="Bấm để đánh dấu hoặc bỏ dấu">${T.done[i]?'✓':'○'} ${esc(g[0])}</button></li>`).join('')+(T.done.every(Boolean)&&!T.over&&!T.ending?'<li><button class="fin" data-fin>Đã đủ mục tiêu: Kết thúc</button></li>':'')}
+$('tGoals').onclick=e=>{const l=e.target.closest('button');if(!l||!T.sc)return;if('fin'in l.dataset){$('tEnd').click();return}const i=+l.dataset.i;T.done[i]=!T.done[i];T.touched[i]=true;tGoals();tSave();$('tGoals').querySelectorAll('button')[i].focus()};   // touched: the judge leaves it alone
 function tListen(){
   tSt('listen','🎙 …');const from=T.heardAt,g=T.target;$('tBar').hidden=!g;
   tHear(from,{live(x,ms,loud,left){const w=ms/1000;if(!tEnding($('tBar'),left)&&(x||loud))$('tBar').hidden=!g;if(g&&!x&&!loud){$('tBar').firstElementChild.style.width=Math.min(100,w/g*100)+'%';$('tBar').classList.toggle('late',w>g)}
@@ -187,7 +199,8 @@ function tListen(){
 function tMe(turn){
   const {said,react}=turn,m=document.createElement('div'),fx=document.createElement('div');m.className='msg me';m.innerHTML=`<span lang="en">${esc(said)}</span>`+(react!=null?`<small>mở miệng sau ${s1(react)}${T.target?react<=T.target?' ✓ đạt':' · chậm hơn mục tiêu':''}</small>`:turn.spoken?'<small>chưa đo được phản xạ</small>':'');
   fx.className='fix';fx.hidden=true;$('tChat').append(m,fx);tScroll();return{m,fx}}
-const tMark=t=>{const r=compare(t.better,t.said);return r.rw.map((w,i)=>r.st[i]==='ok'?esc(w):`<b>${esc(w)}</b>`).join(' ')};   // the corrected sentence with the changed words marked
+const tMark=t=>X.mark(t.better,t.said);
+X.mark=(better,said)=>{const r=compare(better,said);return r.rw.map((w,i)=>r.st[i]==='ok'?esc(w):`<b>${esc(w)}</b>`).join(' ')};   // the corrected sentence with the changed words marked
 function tShowFix(t,el){el.innerHTML=`→ <span lang="en">${tMark(t)}</span> ${say(t.better,'Nghe câu sửa')}${t.why?`<br>${esc(t.why)}`:''}`;el.hidden=false}
 function tSend(text,react,spoken,fl){
   const turn={said:text,react,better:'',spoken:!!spoken,fl:fl||null};T.turns.push(turn);const {m,fx}=tMe(turn);
@@ -203,7 +216,7 @@ const tDrop=()=>{try{localStorage.removeItem(OPEN)}catch(e){}};
 function tOpen(){const o=LS.get(OPEN,null);if(o&&o.sc&&o.msgs&&o.msgs.length&&Date.now()-o.at<864e5)return o;if(o)tDrop();return null}
 function tResume(){
   const o=tOpen();if(!o)return tPick();tStop();tUnlock();
-  Object.assign(T,{sc:o.sc,lv:o.lv,rate:o.rate,target:o.target,msgs:o.msgs,turns:o.turns,done:o.done,touched:o.touched||[],over:!!o.over,run:T.run+1,q:Promise.resolve(),reply:null,heardAt:0});
+  Object.assign(T,{sc:o.sc,lv:o.lv,rate:o.rate,target:o.target,msgs:o.msgs,turns:o.turns,done:o.done,touched:o.touched||[],over:!!o.over,ending:false,run:T.run+1,q:Promise.resolve(),reply:null,heardAt:0});
   if(T.over&&T.turns.length)return tFinish();
   tRunView();$('tTxt').value=o.draft||'';const todo=[];let i=0;
   for(const m of T.msgs){if(m.role==='assistant')tFill(tBubble(),m.content);else if(m.role==='user'&&T.turns[i]){const t=T.turns[i++],{fx}=tMe(t);if(t.better)tShowFix(t,fx);else if(!t.checked)todo.push([t,fx])}}
@@ -218,6 +231,7 @@ async function tReply(messages,{turn,fx,undo}){
   const k=T.tok,run=T.run,v=tVoice(),ctl=T.ctl=new AbortController(),late=()=>!!turn&&(T.done.every(Boolean)||T.turns.length>=14);
   const bye=[...messages.slice(0,-1),{role:'user',content:messages[messages.length-1].content+'\n\n(Note for you, not said by them: answer this, then end the conversation politely and say goodbye. Do not ask a question.)'}];   // the system message must stay exactly the same: the server prepares Claude with it
   let over=late(),judged=!turn||over,saved=false;const last=!!turn&&!over&&T.done.filter(x=>!x).length===1;
+  T.ending=over;if(over)tGoals();   // the goodbye is coming by itself: no button needed
   tThink(k);T.undo=undo;
   // Corrections and goal checks wait until no reply is streaming, so they never slow the reply down.
   const later=()=>{if(!turn)return;const jd=judged;T.q=T.q.then(async()=>{for(let r;r=T.reply;)await r;if(run!==T.run)return;if(!jd)await tJudge(run);for(let r;r=T.reply;)await r;await tFix(turn,fx,run)}).catch(()=>{})};
@@ -226,16 +240,16 @@ async function tReply(messages,{turn,fx,undo}){
   tPlayed(v);
   let free;const mine=T.reply=new Promise(r=>free=r),end=()=>{if(T.reply===mine)T.reply=null;free()};
   try{
-    if(last&&T.engine!=='claude'){judged=true;await tJudge(run);if(k!==T.tok)return;over=late()}   // the local model does one thing at a time: check the last goal first
+    if(last&&T.engine!=='claude'){judged=true;await tJudge(run);if(k!==T.tok)return;over=T.ending=late();if(over)tGoals()}   // the local model does one thing at a time: check the last goal first
     if(last&&!judged){judged=true;v.hold=true;const c2=new AbortController();ctl.signal.addEventListener('abort',()=>c2.abort());
       const first=tStream(messages,d=>{if(!over)v.add(d)},c2.signal);first.catch(()=>{});await tJudge(run);if(k!==T.tok)return;
-      if(late()){over=true;c2.abort();v.reset();v.hold=false;await tStream(bye,v.add,ctl.signal)}else{v.hold=false;v.pump();await first}}
+      if(late()){over=T.ending=true;tGoals();c2.abort();v.reset();v.hold=false;await tStream(bye,v.add,ctl.signal)}else{v.hold=false;v.pump();await first}}
     else await tStream(over?bye:messages,v.add,ctl.signal);
     if(k!==T.tok||saved)return;v.close();commit()}
   catch(e){if(k!==T.tok||saved)return;
     if(v.started){v.close(false);commit();return}   // it broke off mid-answer: go on with what was said
     if(!turn){v.add('Hello! How can I help you today?');v.close();commit();return}
-    T.cut=T.skip=T.undo=null;undo();tSt('idle','Máy không trả lời được: '+e.message+'. Bấm Gửi để thử lại.')}
+    T.cut=T.skip=T.undo=null;T.ending=false;undo();tGoals();tSt('idle','Máy không trả lời được: '+e.message+'. Bấm Gửi để thử lại.')}
   finally{end()}}
 async function tJudge(run){
   const s=T.sc,open=s.goals.map((g,i)=>i).filter(i=>!T.done[i]&&!T.touched[i]);if(!open.length)return;
@@ -243,9 +257,11 @@ async function tJudge(run){
   try{const j=JSON.parse(await tAsk([{role:'system',content:`These are all the lines one speaker (a ${s.me}) said, in broken English. For each goal answer true only if one of these lines clearly does it, otherwise false.\n`+open.map(i=>`g${i}: the speaker ${s.goals[i][1]}`).join('\n')},{role:'user',content:T.turns.map(t=>'- '+t.said).join('\n')}],{temperature:0,format:{type:'object',properties:props,required:Object.keys(props)}}));
     if(run!==T.run)return;open.forEach(i=>{if(j['g'+i]===true&&!T.touched[i])T.done[i]=true});tGoals();tSave()}catch(e){}}
 const TFIX=[["I'd like a table for two please","I'd like a table for two please"],["she don't like coffee","She doesn't like coffee."],["yes tomorrow is fine","yes tomorrow is fine"],["I work here since three year","I have worked here for three years."],["two nights from friday","two nights from friday"]];
+X.fixRules='You fix sentences spoken by a learner of English. They come from speech recognition, so ignore punctuation and capital letters. Short answers and fragments are normal in conversation. If the grammar and word choice are acceptable, return the same sentence. If there is a real mistake, return it corrected with the fewest changes and the same meaning.';
+X.fixWhy='Also give why: one short sentence in Vietnamese naming the mistake, or an empty string; and vi: a natural Vietnamese translation of the corrected sentence.';
 async function tFix(turn,el,run){
   try{const cl=T.engine==='claude',F={temperature:0,careful:true,format:{type:'object',properties:{better:{type:'string'},...(cl?{why:{type:'string'},vi:{type:'string'}}:{})},required:['better']}};
-    const j=JSON.parse(await tAsk([{role:'system',content:'You fix sentences spoken by a learner of English. They come from speech recognition, so ignore punctuation and capital letters. Short answers and fragments are normal in conversation. If the grammar and word choice are acceptable, return the same sentence. If there is a real mistake, return it corrected with the fewest changes and the same meaning. Never answer the sentence.'+(cl?' Also give why: one short sentence in Vietnamese naming the mistake, or an empty string; and vi: a natural Vietnamese translation of the corrected sentence.':'')},
+    const j=JSON.parse(await tAsk([{role:'system',content:X.fixRules+' Never answer the sentence.'+(cl?' '+X.fixWhy:'')},
       ...TFIX.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({better:b})}]),{role:'user',content:turn.said}],F));
     turn.checked=true;const b=String(j.better||'').trim(),r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)){if(run===T.run)tSave();return}
     turn.better=b;turn.why=cl?String(j.why||''):'';turn.vi=cl?String(j.vi||''):'';   // the small local model explains grammar wrongly too often
@@ -282,5 +298,5 @@ document.addEventListener('keydown',e=>{
   if(!isTalk()||e.metaKey||e.ctrlKey||e.altKey||e.key!==' ')return;
   if(/^(TEXTAREA|SELECT|BUTTON|INPUT|SUMMARY)$/.test(e.target.tagName))return;
   if(e.repeat){e.preventDefault();return}
-  if(!$('tRun').hidden){e.preventDefault();$('tMic').click()}else if(X.space&&X.space())e.preventDefault()});
+  if(!$('tRun').hidden){e.preventDefault();$('tMic').click()}else if(X.spaces.some(f=>f()))e.preventDefault()});
 }

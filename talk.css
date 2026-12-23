@@ -24,3 +24,5 @@ body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none
 @media(prefers-reduced-motion:no-preference){.think i{animation:tdot 1.2s infinite}.think i+i{animation-delay:.2s}.think i+i+i{animation-delay:.4s}@keyframes tdot{0%,60%,100%{opacity:.25}30%{opacity:1}}}
 .tbar.end{height:3px}.tbar.end i{background:var(--mut)}
 .tck{list-style:none;margin:12px 0;padding:0}.tck li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--ln);line-height:1.5}.tck .ok,.tck .warn{flex:none;width:22px;font-weight:800;text-align:center}.tck .warn{color:var(--warn)}
+.tph .rec{background:var(--bad);border-color:var(--bad);color:#fff}.ptry{display:block;font-size:15px}.goals .fin{background:var(--or);border-color:var(--or);color:var(--orInk);font-weight:700}
+#talk .hint.slow{color:var(--warn)}.tfix .mine{color:var(--ink)}
