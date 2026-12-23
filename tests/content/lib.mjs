@@ -18,3 +18,9 @@ export const ms=a=>`median ${Math.round(pct(a,.5))} ms, p90 ${Math.round(pct(a,.
 export const compare=(()=>{const h=read('index.html'),a=h.search(/const ONES\b/),b=h.indexOf('function compare(ref,got){'),e=h.indexOf('\n}\n',b)+3;
   return new Function('esc',h.slice(a,e)+';return compare')(x=>x)})();
 export const shown=(better,said)=>{const r=better?compare(better,said):null;return !!r&&!(r.score===100&&!r.extra)};
+/* the prompts of the partner and the hint, cut out of talk.js so that a test never uses an old copy */
+const cut=(from,to)=>{const t=read('talk.js'),a=t.indexOf(from),b=t.indexOf(to,a);if(a<0||b<0)throw new Error('talk.js no longer contains '+from);return t.slice(a,b)};
+export const LEVELS=new Function(cut('const TLV=','\n')+';return TLV')();
+export const partner=(s,lv,tw)=>new Function('s','lv','L','tw','return '+cut('`You are ${s.role}',"}]});"))(s,lv,LEVELS[lv],tw);
+export const BYE=new Function('return '+cut("'\\n\\n(Note for you","}];"))();
+export const hint=(s,g)=>new Function('s','g','return '+cut('`Write one short, simple English sentence',"},{role:'user'"))(s,g);

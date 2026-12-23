@@ -58,7 +58,7 @@ Pick a situation (hotel booking, job interview, stand-up meeting, …; filter by
 - **Sổ câu sai** keeps the corrected sentences. Say the right one from memory; correct answers come back after 1, 3, 7, 16, 35, then 60 days.
 - An unfinished conversation can be continued for a day (**Tiếp tục cuộc trước**), also after a reload.
 
-Progress, corrections and your own situations stay in this browser. The page is `talk.js` (conversation), `talk-review.js` (corrections, progress, own situations), `talk-check.js` (microphone check), `talk-drill.js` (reflex drill), `talk-logic.js` (pure functions), `talk-local.js` (goal check and correction guard for the local model) and `talk-scenarios.js`. Test the logic with `node --test tests/talk/` and the scenarios with `node tests/content/check.mjs`; `JUDGE=paste node tests/content/check.mjs --judge B` and `node tests/content/fix.mjs test paste` measure the local model (needs Ollama, a few minutes).
+Progress, corrections and your own situations stay in this browser. The page is `talk.js` (conversation), `talk-review.js` (corrections, progress, own situations), `talk-check.js` (microphone check), `talk-drill.js` (reflex drill), `talk-logic.js` (pure functions), `talk-local.js` (goal check and correction guard for the local model) and `talk-scenarios.js`. Test the logic with `node --test tests/talk/` and the scenarios with `node tests/content/check.mjs`; `JUDGE=paste node tests/content/check.mjs --judge B` and `node tests/content/fix.mjs test paste` measure the local model (needs Ollama, a few minutes); `tests/content/partner.mjs` plays the partner on Claude and uses your Claude quota.
 
 `serve.py` answers `/api/talk`:
 
