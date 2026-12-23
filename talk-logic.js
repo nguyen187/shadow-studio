@@ -23,7 +23,7 @@ function endWait(text){
 /* ---------- sound of the learner ----------
    Fed with microphone levels, it keeps the sounds that lasted. Reaction time = from the end of the partner's voice to the
    start of the sound that became the first words, so clicks, coughs and the partner's own echo do not count. */
-const GAP=600,MIN=140,WORD=100;   // ms: a longer pause starts a new sound; shorter sounds are noise; nobody says a word faster
+const GAP=600,MIN=140,WORD=100,HOLE=150,LAG=400;   // ms: a longer pause starts a new sound; shorter sounds are noise; nobody says a word faster; a gap over HOLE in a sound still under MIN after 500 ms means typing or a breath; the first word is recognised at least this long after it starts
 /* cal: {thr, ratio} from the microphone check. lead: ms ignored after opening at t0. noise: the room level so far. */
 function Sound(t0,{cal,lead=250,noise=0.004}={}){
   const S={t0,noise,list:[],loudAt:0,onset:0,loud:false,seen:0},levels=[],base=cal?cal.thr:0.008,ratio=cal?cal.ratio:3;let first=false;
@@ -31,11 +31,12 @@ function Sound(t0,{cal,lead=250,noise=0.004}={}){
     levels.push(q);if(levels.length>60)levels.shift();S.seen=Math.max(S.seen,q);
     if(levels.length>=10){const s=[...levels].sort((a,b)=>a-b)[levels.length>>3];S.noise=s>S.noise?S.noise*0.9+s*0.1:s}   // the quiet moments of the last 3 s are the room
     S.loud=t-t0>lead&&q>Math.max(base,S.noise*ratio);if(!S.loud)return false;
-    let s=S.list[S.list.length-1];if(!s||t-s.last>GAP)S.list.push(s={at:t-40,ms:0,last:t});
+    let s=S.list[S.list.length-1];const gap=s?t-s.last:Infinity,hole=gap>HOLE&&gap<=GAP&&s.ms<MIN;
+    if(gap>GAP||hole&&(s.hole||t-s.at>500))S.list.push(s={at:t-40,ms:0,last:t,hole});   // typing does not join the speech after it
     s.ms+=Math.min(60,t-s.last);s.last=t;if(s.ms>=MIN)S.loudAt=t;return true};
   S.real=()=>S.list.filter(s=>s.ms>=MIN);
   /* The first recognised words came at t: which sound were they? 0 = cannot tell, better no time than a wrong one. */
-  S.words=(t,n)=>{if(first)return S.onset;first=true;const need=250+WORD*(n-1);let next=t,at=0;
+  S.words=(t,n)=>{if(first)return S.onset;first=true;const need=LAG+WORD*(n-1);let next=t,at=0;
     for(const s of S.real().reverse()){if(next-s.last>2000)break;at=next=s.at;if(t-at>=need)break}return S.onset=at};   // no earlier sound: it must be this one, even if the words came quickly
   /* Speaking time and long pauses of the turn, from its first to its last sound; null when they were not measured. */
   S.fluency=(words,textAt)=>{const r=S.real().filter(s=>s.at>=S.onset&&s.at<=textAt);if(!S.onset||!r.length)return null;
