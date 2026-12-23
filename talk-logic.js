@@ -81,6 +81,23 @@ const LOW=1,HIGH=6,tenth=x=>Math.round(Math.min(HIGH,Math.max(LOW,x))*10)/10;
 const nextTarget=(t,react)=>react==null?tenth(t):tenth(react<=t?Math.min(t*0.92,t-0.1):Math.max(t*1.1,t+0.1));
 const startTarget=reacts=>{const l=reacts.slice(-5);return l.length?tenth(l.reduce((a,b)=>a+b,0)/l.length):4};
 
-const L={questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
+/* ---------- saved values ----------
+   Each takes whatever was in localStorage and returns only the usable part, so one bad entry cannot break the tab. */
+const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),num=x=>typeof x==='number'&&isFinite(x),word=x=>typeof x==='string'&&!!x.trim(),list=x=>Array.isArray(x)?x:[],time=x=>x==null||num(x);
+const run=x=>obj(x)&&num(x.at)&&time(x.react);
+const readRuns=v=>list(v).filter(run).map(x=>({...x,qs:list(x.qs).filter(word)}));
+const readHist=v=>{const o={};if(obj(v))for(const k in v){const l=list(v[k]).filter(run);if(l.length)o[k]=l}return o};
+const isFix=x=>obj(x)&&word(x.id)&&word(x.better)&&word(x.said),isMine=x=>obj(x)&&word(x.id)&&word(x.who)&&word(x.where)&&list(x.goals).some(word);
+const readFix=v=>list(v).filter(isFix).map(x=>({...x,box:num(x.box)?x.box:0,due:num(x.due)?x.due:0,why:word(x.why)?x.why:'',vi:word(x.vi)?x.vi:''}));
+const readMine=v=>list(v).filter(isMine).map(x=>{const goals=x.goals.filter(word),{en,...m}=x;return{...m,vi:word(x.vi)?x.vi:'',goals,...(list(en).length===goals.length&&en.every(word)?{en}:{})}});
+/* What the readers skipped, so that saving a list does not throw it away. */
+const skipped=(v,ok)=>list(v).filter(x=>!ok(x));
+function readOpen(v){if(!obj(v)||!num(v.at)||!obj(v.sc))return null;const {sc,msgs,turns}=v,said=list(msgs).filter(m=>obj(m)&&m.role==='user').length;
+  if(![sc.id,sc.vi,sc.role,sc.me].every(word)||!list(sc.goals).length||!sc.goals.every(g=>Array.isArray(g)&&word(g[0])&&word(g[1])))return null;
+  if(!list(msgs).length||!msgs.every(m=>obj(m)&&word(m.content)&&/^(system|user|assistant)$/.test(m.role))||msgs[0].role!=='system'||msgs[msgs.length-1].role==='user')return null;
+  const turn=x=>obj(x)&&word(x.said)&&time(x.react)&&(x.better==null||typeof x.better==='string');if(!Array.isArray(turns)||turns.length!==said||!turns.every(turn))return null;
+  return{...v,rate:num(v.rate)?v.rate:0.95,target:num(v.target)?v.target:0,turns:turns.map(x=>({...x,fl:obj(x.fl)&&num(x.fl.ms)&&num(x.fl.words)&&Array.isArray(x.fl.pauses)?x.fl:null})),done:sc.goals.map((g,i)=>!!list(v.done)[i]),touched:list(v.touched),retry:turn(v.retry)?v.retry:word(v.draft)?{said:v.draft}:null}}
+
+const L={readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
 if(typeof window!=='undefined')window.TalkLogic=L;else module.exports=L;
 }

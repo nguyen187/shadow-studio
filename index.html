@@ -669,7 +669,7 @@ function checkDict(){
   $('dRes').innerHTML=`<span class="score">${r.score}%</span><span class="hint">${tries}</span><div class="dview">${dictView(r)}</div>`+
     `<div class="hint">${bad?`${bad} từ chưa đúng (đỏ: thiếu/sai, cam: gần đúng, chỉ hiện chữ cái đầu). `:''}${r.extra?'Chữ gạch ngang là thừa. ':''}Đang phát lại câu (từ lần 3 thì chậm hơn). <kbd>Esc</kbd> nghe lại, <kbd>Shift</kbd>+<kbd>Esc</kbd> nghe chậm, <kbd>Tab</kbd> gợi ý 1 từ. Sửa rồi <kbd>Enter</kbd>. <kbd>Enter</kbd> lần nữa mà không sửa = xem đáp án.</div>`;
   dLastR=r;$('dIn').focus();
-  if(busy===null&&!inLoop)setTimeout(()=>{if(!checked&&busy===null&&!inLoop)dListen(dTries.length>=3)},400);  // 3rd miss on: slower
+  if(busy===null&&!inLoop)setTimeout(()=>{if(!talkOn&&!checked&&busy===null&&!inLoop)dListen(dTries.length>=3)},400);  // 3rd miss on: slower
 }
 function showAnswer(){
   const s=segs[ci];if(!s||checked)return;const had=dTries.length;
@@ -696,10 +696,13 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const rec={on:false,mr:null,chunks:[],sr:null,text:'',partial:'',stream:null,ac:null,raf:0,timer:0,seg:0};
 // Asks for the microphone (Brave/Chrome shows its prompt now). Returns false and shows the red box when it can't.
 async function getMic(){
+  rec.usedAt=Date.now();
   if(rec.stream&&rec.stream.getAudioTracks().some(t=>t.readyState==='live'))return true;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){micWarn('error');return false}
-  try{rec.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});micWarn('');return true}
-  catch(e){rec.stream=null;micWarn(e&&e.name==='NotAllowedError'&&!/system/i.test(e.message||'')?'denied':'error');return false}
+  return rec.asking||(rec.asking=(async()=>{   // one question at a time: a second call waits for the same answer
+    try{rec.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});micWarn('');return true}
+    catch(e){rec.stream=null;micWarn(e&&e.name==='NotAllowedError'&&!/system/i.test(e.message||'')?'denied':'error');return false}
+  })().finally(()=>{rec.asking=null}));
 }
 async function startRec(maxSec,ok){
   if(rec.on)return;
@@ -877,7 +880,7 @@ function setStep(st,p,atEnd){stopAll();dStep=st;if(p!=null)para=p;V.dstep=dStep;
 function stepMove(dir,play){const n=stepData().P.length;
   if(dir>0){if(dStep<4)setStep(dStep+1);else if(para<n-1)setStep(1,para+1);else{toast('Đã chép hết video 🎉');return}}
   else{if(dStep>1)setStep(dStep-1,null,true);else if(para>0)setStep(4,para-1,true);else return}
-  toast('Đoạn '+(para+1)+' · '+STEPN[dStep]);if(play)setTimeout(()=>$('dPlay').click(),150)}
+  toast('Đoạn '+(para+1)+' · '+STEPN[dStep]);if(play)setTimeout(()=>{if(!talkOn)$('dPlay').click()},150)}
 function renderSteps(){const on=dSteps&&mode==='D';$('dStepsOn').classList.toggle('on',dSteps);$('dStepsOn').setAttribute('aria-pressed',dSteps);$('dStepNav').hidden=!on||!segs.length;
   if(!on||!V||!V.raw)return;const n=stepData().P.length;$('dParaN').textContent='Đoạn '+(para+1)+'/'+n;
   [...$('dChips').children].forEach(b=>{const x=+b.dataset.s===dStep;b.classList.toggle('on',x);b.setAttribute('aria-pressed',x)})}
@@ -1002,7 +1005,7 @@ function wkParse(t){
       if(d&&defs.filter(x=>x.pos===pos).length<3&&defs.length<6)defs.push({pos,d})}}
   return{ipa,defs,base}}
 /* ---------- navigation & render ---------- */
-function go(i,play){if(!segs.length)return;if(mode==='D'&&dSteps&&(i>=segs.length||i<0)){stepMove(i<0?-1:1,play);return}stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.lastT=curT();saveV();newSentence();if(play)setTimeout(()=>mode==='D'?$('dPlay').click():listen(),150)}
+function go(i,play){if(!segs.length)return;if(mode==='D'&&dSteps&&(i>=segs.length||i<0)){stepMove(i<0?-1:1,play);return}stopAll();ci=Math.max(0,Math.min(segs.length-1,i));V.lastT=curT();saveV();newSentence();if(play)setTimeout(()=>talkOn?0:mode==='D'?$('dPlay').click():listen(),150)}
 function newSentence(){repDone=0;plays=0;checked=false;shown=false;dTries=[];dHints=new Set();dLast='';dLastR=null;dFirstW='';$('dIn').value='';$('dRes').innerHTML='';$('sRes').innerHTML='';$('heard').textContent='';$('dCnt').textContent='0';updRecBtns();render()}
 function renderHd(){const s=segs[ci];$('trim').hidden=!s;if(s){const [a,b]=adj(ci);$('trimV').textContent=a||b?`(${a>0?'+':''}${a}s / ${b>0?'+':''}${b}s)`:''}$('pos').textContent=s&&s.lv?`Đoạn ${para+1} · ${STEPN[dStep]}${segs.length>1?` · ${ci+1}/${segs.length}`:''} · ${tfmt(s.start)}`:s?`Câu ${ci+1}/${segs.length} · ${tfmt(s.start)}`:vid?'Video này chưa có transcript':'Chưa chọn video';const b=s&&(mode==='D'?V.d:V.s)[key(ci)];$('best').textContent=b!=null?'Điểm tốt nhất '+b+'%':''}
 function renderLine(){const s=segs[ci];$('sLine').textContent=s?s.text:'';$('sLine').classList.toggle('blur',hide)}

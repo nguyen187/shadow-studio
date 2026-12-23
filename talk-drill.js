@@ -1,12 +1,12 @@
 /* Tab Hội thoại: "Hỏi nhanh đáp nhanh", a reflex drill. One model call writes 8 questions, they are asked one after another
    with nothing in between, and one call corrects all answers at the end. Plugs into window.Talk. Key: studio:talkfast. */
 {
-const {$,esc,LS,toast,compare}=window.Studio,X=window.Talk,{T,s1,say}=X,{questionList,pickFixes,nextTarget,startTarget}=window.TalkLogic;
-const runs=()=>LS.get('studio:talkfast',[]),COUNT=8,GIVEUP=12000,TITLE='<h2>Hỏi nhanh đáp nhanh</h2>';
+const {$,esc,LS,toast,compare}=window.Studio,X=window.Talk,{T,s1,say}=X,{questionList,pickFixes,nextTarget,startTarget,readRuns,readHist}=window.TalkLogic;
+const runs=()=>readRuns(LS.get('studio:talkfast',[])),COUNT=8,GIVEUP=12000,TITLE='<h2>Hỏi nhanh đáp nhanh</h2>';
 const THEMES={daily:'everyday life at home, shopping, food and health',travel:'travel and holidays',work:'work and colleagues',interview:'job interviews',social:'friends, hobbies and small talk'};
 let R=null;   // the running drill: {about, theme, qs, i, target, log}
 const pane=(html,btns)=>{$('tFast').innerHTML=TITLE+html+(btns?`<div class="row">${btns.map(([t,a,c])=>`<button class="btn${c?' '+c:''}" data-f="${a}">${t}</button>`).join('')}</div>`:'')};
-const recent=()=>startTarget([...runs(),...Object.values(LS.get('studio:talkhist',{})).flat()].filter(x=>x&&x.at&&x.react!=null).sort((a,b)=>a.at-b.at).map(x=>x.react));
+const recent=()=>startTarget([...runs(),...Object.values(readHist(LS.get('studio:talkhist',{}))).flat()].filter(x=>x.react!=null).sort((a,b)=>a.at-b.at).map(x=>x.react));
 /* about: a scenario, or a category key ('' = all). */
 X.fast=about=>{X.stop();const s=typeof about==='object'?about:null,h=runs();
   R={about,name:s?s.vi:X.catName(about)||'mọi chủ đề',theme:s?`The questions are what this partner could ask: ${s.role}. They are asked to a ${s.me}. Do not use facts that only the partner knows.`:`Topic: ${THEMES[about]||'a mix of everyday life, travel, work and free time'}.`};
