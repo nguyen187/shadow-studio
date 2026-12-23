@@ -45,6 +45,15 @@ Two modes only.
    - **Mẫu → Bạn** plays the original, then your recording. **Lặp câu** and **Ẩn chữ** help with harder sentences.
    - **📖 Từ phát âm sai (N)** lists every word speech recognition missed or heard wrong in your best try of each sentence in this video (content words first), with its IPA, 🔊 / 🐢 to hear it read (the browser's English voice) and its Vietnamese meaning, plus the sentences it was in (click one to go there). After each score, **📖 Xem IPA và nghĩa…** shows the same for that sentence only. Every score (the automatic drill included) also adds that sentence's wrong words to the top of **📖 Từ sai vừa luyện** under the result, with IPA, a short meaning and 🔊; the list stays while the drill moves on to the next sentence (up to 40 words, cleared with **Xoá** or when you open another video). IPA and meanings come from the Vietnamese Wiktionary (one request for the whole list), with dictionaryapi.dev for IPA it lacks; short function words (the, a, of, is, …) use a built-in list with their weak forms. Lookups are cached in this browser.
 
+### Hội thoại: goal-oriented conversation (localhost only)
+
+Pick a situation (hotel booking, job interview, data engineer interview, restaurant, …). The other person speaks first; the microphone opens when they finish, and your turn ends after 2.5 s of silence or with `Space`. You can also type. Each situation has three goals, ticked as you reach them (click one to correct it). The app shows how long you took to start speaking, a corrected version of sentences with mistakes, and a summary compared with your last run.
+
+`serve.py` answers `/api/talk`:
+
+- **Claude**, through the `claude` command (Claude Code) and its login on this Mac. It runs with no tools or settings and saves no session. What you say is sent to Anthropic as text and counts toward that account's usage. If the login has expired, run `claude auth login`, then click the tab again.
+- **A local Ollama model** (`ollama pull gemma3:4b`) when Claude can't answer. It stays on this Mac but corrects less reliably. Force it with `SHADOW_TALK_ENGINE=ollama`; choose the model with `SHADOW_TALK_MODEL=name:tag`.
+
 ### Exact sentence cuts: `tools/shadow-align` (any browser, Safari included)
 
 YouTube's transcript only says at which whole second each line starts, so without help the app has to guess where a sentence ends inside a line. `shadow-align` measures it instead, on your Mac:
