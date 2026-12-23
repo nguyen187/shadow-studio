@@ -146,7 +146,9 @@ const tHear=X.hear=async(from,{live,done,fail,closing})=>{
       quick=now()-opened<500?quick+1:0;if(quick>=6)return giveUp('Nhận dạng giọng nói cứ tự tắt. Tải lại trang, hoặc gõ câu trả lời.');
       setTimeout(()=>{if(!ended&&k===T.tok)tryOpen()},120+quick*150)};
     r.start()};
-  const tryOpen=()=>{try{open()}catch(e){giveUp('Không bật được nhận dạng giọng nói. Gõ câu trả lời.')}};
+  /* start() throws while the browser is still closing the last recogniser: try again for about 2 s. */
+  const tryOpen=(left=10)=>{try{open();return}catch(e){if(sr)sr.dead=true;sr=null}
+    if(left)setTimeout(()=>{if(!ended&&k===T.tok)tryOpen(left-1)},200);else giveUp('Không bật được nhận dạng giọng nói. Gõ câu trả lời.')};
   const tick=setInterval(()=>{const n=now(),x=text();
     if(meter){const q=meter.read();S.level(n,q);raw.push([n,q])}
     const s=S.list[S.list.length-1],late=Math.max(textAt,opened);
@@ -217,18 +219,18 @@ function tSend(text,react,spoken,fl){
 /* ---------- an unfinished conversation survives a reload for a day ---------- */
 const OPEN='studio:talkopen';
 function tSave(){if(!T.sc||!T.turns.length&&!T.retry)return;let m=T.msgs,t=T.turns,retry=T.retry;
-  if(m[m.length-1].role==='user'){retry=t[t.length-1];m=m.slice(0,-1);t=t.slice(0,-1)}   // not answered yet: put it back in the box
+  if(m[m.length-1].role==='user'&&!T.over){retry=t[t.length-1];m=m.slice(0,-1);t=t.slice(0,-1)}   // not answered yet: put it back in the box
   LS.set(OPEN,{at:Date.now(),sc:T.sc,lv:T.lv,rate:T.rate,target:T.target,msgs:m,turns:t,done:T.done,touched:T.touched,over:T.over,retry})}
 const tDrop=()=>{try{localStorage.removeItem(OPEN)}catch(e){}};
 function tOpen(){const o=readOpen(LS.get(OPEN,null));if(o&&Date.now()-o.at>864e5){tDrop();return null}return o}
 function tResume(){
   const o=tOpen();if(!o)return tPick();tStop();tUnlock();
-  Object.assign(T,{sc:o.sc,lv:o.lv,rate:o.rate,target:o.target,msgs:o.msgs,turns:o.turns,done:o.done,touched:o.touched,retry:o.retry,over:!!o.over,ending:false,run:T.run+1,q:Promise.resolve(),reply:null,heardAt:0});
-  if(T.over&&T.turns.length)return tFinish();
+  Object.assign(T,{sc:o.sc,lv:o.lv,rate:o.rate,target:o.target,msgs:o.msgs,turns:o.turns,done:o.done,touched:o.touched,retry:o.retry,over:!!o.over&&o.turns.length>0,ending:false,run:T.run+1,q:Promise.resolve(),reply:null,heardAt:0});
   tRunView();$('tTxt').value=o.retry?o.retry.said:'';const todo=[];let i=0;
   for(const m of T.msgs){if(m.role==='assistant')tFill(tBubble(),m.content);else if(m.role==='user'&&T.turns[i]){const t=T.turns[i++],{fx}=tMe(t);if(t.better)tShowFix(t,fx);else if(!t.checked)todo.push([t,fx])}}
   tScroll();tSt('idle',o.retry?'Câu cuối chưa gửi được. Bấm Gửi, hoặc Nói lại.':'Bấm Nói để tiếp tục, hoặc 🔊 để nghe lại câu cuối.');
-  const run=T.run;if(todo.length)T.q=(async()=>{await tJudge(run,...todo.map(x=>x[0]));for(const [t,fx] of todo){for(let r;r=T.reply;)await r;await tFix(t,fx,run)}})()}
+  const run=T.run;if(todo.length)T.q=(async()=>{await tJudge(run,...todo.map(x=>x[0]));for(const [t,fx] of todo){for(let r;r=T.reply;)await r;await tFix(t,fx,run)}})();
+  if(T.over)tFinish()}   // it had ended already: only the summary is left
 $('tOpen').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.o==='go')tResume();else{tDrop();tPick()}};
 /* Shows that the partner is thinking until it starts to talk. There is no time limit: a slow answer still counts. */
 function tThink(k){const t0=now(),d=document.createElement('div');d.className='msg ai think';d.setAttribute('aria-label','Đang nghĩ');d.innerHTML='<i></i><i></i><i></i>';$('tChat').append(d);tScroll();tSt('wait','Đang nghĩ…');
@@ -265,7 +267,8 @@ async function tJudge(run,...turns){
     try{for(const t of turns){const left=open.filter(i=>!T.done[i]&&!T.touched[i]);if(!left.length)break;const hit=await tLocalJudge(s.goals,left,t.said,tAsk);if(run!==T.run)return;hit.forEach(i=>{if(!T.touched[i])T.done[i]=true})}tGoals();tSave()}catch(e){}return}
   const props={};open.forEach(i=>props['g'+i]={type:'boolean'});
   try{const j=JSON.parse(await tAsk([{role:'system',content:`These are all the lines one speaker (a ${s.me}) said, in broken English. For each goal answer true only if one of these lines clearly does it, otherwise false.\n`+open.map(i=>`g${i}: the speaker ${s.goals[i][1]}`).join('\n')},{role:'user',content:T.turns.map(t=>'- '+t.said).join('\n')}],{temperature:0,format:{type:'object',properties:props,required:Object.keys(props)}}));
-    if(run!==T.run)return;open.forEach(i=>{if(j['g'+i]===true&&!T.touched[i])T.done[i]=true});tGoals();tSave()}catch(e){}}
+    if(run!==T.run)return;if(T.engine!=='claude')return tJudge(run,...turns);   // Claude failed and the local model answered: ask it in its own way
+    open.forEach(i=>{if(j['g'+i]===true&&!T.touched[i])T.done[i]=true});tGoals();tSave()}catch(e){}}
 const TFIX=[["I'd like a table for two please","I'd like a table for two please"],["she don't like coffee","She doesn't like coffee."],["yes tomorrow is fine","yes tomorrow is fine"],["I work here since three year","I have worked here for three years."],["two nights from friday","two nights from friday"]];
 X.fixRules='You fix sentences spoken by a learner of English. They come from speech recognition, so ignore punctuation and capital letters. Short answers and fragments are normal in conversation. If the grammar and word choice are acceptable, return the same sentence. If there is a real mistake, return it corrected with the fewest changes and the same meaning.';
 X.fixWhy='Also give why: one short sentence in Vietnamese naming the mistake, or an empty string; and vi: a natural Vietnamese translation of the corrected sentence.';
@@ -273,9 +276,9 @@ async function tFix(turn,el,run){
   try{const cl=T.engine==='claude',F={temperature:0,careful:true,format:{type:'object',properties:{better:{type:'string'},...(cl?{why:{type:'string'},vi:{type:'string'}}:{})},required:['better']}};
     const j=JSON.parse(await tAsk([{role:'system',content:X.fixRules+' Never answer the sentence.'+(cl?' '+X.fixWhy:'')},
       ...TFIX.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({better:b})}]),{role:'user',content:turn.said}],F));
-    turn.checked=true;let b=String(j.better||'').trim();if(!cl&&b&&!tSafe(turn.said,b))b='';   // the local model sometimes rewrites instead of correcting
+    const by=T.engine==='claude';turn.checked=true;let b=String(j.better||'').trim();if(!by&&b&&!tSafe(turn.said,b))b='';   // the local model sometimes rewrites instead of correcting
     const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)){if(run===T.run)tSave();return}
-    turn.better=b;turn.why=cl?String(j.why||''):'';turn.vi=cl?String(j.vi||''):'';   // the small local model explains grammar wrongly too often
+    turn.better=b;turn.why=by?String(j.why||''):'';turn.vi=by?String(j.vi||''):'';   // the small local model explains grammar wrongly too often
     if(X.keep)X.keep(turn,T.sc);
     if(run!==T.run)return;
     tShowFix(turn,el);tSave();tScroll()}catch(e){}}

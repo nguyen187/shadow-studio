@@ -13,3 +13,6 @@ test('an unfinished conversation is whole or not offered',()=>{
   const o={at:1,sc:{id:'a',vi:'b',role:'c',me:'d',goals:[['g','said g']]},msgs:[{role:'system',content:'s'},{role:'assistant',content:'hi'},{role:'user',content:'yo'},{role:'assistant',content:'ok'}],turns:[{said:'yo',react:1}],done:[true]};
   const r=L.readOpen(o);eq([r.done,r.touched,r.target,r.retry],[[true],[],0,null]);eq(L.readOpen({...o,draft:'old'}).retry,{said:'old'});eq(L.readOpen({...o,retry:{said:'x',react:2}}).retry.react,2);
   for(const bad of [{turns:undefined},{turns:[]},{turns:[{}]},{msgs:o.msgs.slice(0,3)},{msgs:o.msgs.slice(1)},{sc:{...o.sc,goals:undefined}},{sc:{...o.sc,goals:[]}},{sc:null},{at:'x'}])assert.equal(L.readOpen({...o,...bad}),null,JSON.stringify(bad))});
+test('an ended conversation keeps the last sentence, though nobody answered it',()=>{
+  const o={at:1,sc:{id:'a',vi:'b',role:'c',me:'d',goals:[['g','said g']]},msgs:[{role:'system',content:'s'},{role:'assistant',content:'hi'},{role:'user',content:'yo'}],turns:[{said:'yo',react:1}],done:[false]};
+  assert.equal(L.readOpen(o),null);const r=L.readOpen({...o,over:true});eq([r.over,r.turns.length],[true,1])});

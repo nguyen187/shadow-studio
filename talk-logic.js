@@ -94,7 +94,7 @@ const readMine=v=>list(v).filter(isMine).map(x=>{const goals=x.goals.filter(word
 const skipped=(v,ok)=>list(v).filter(x=>!ok(x));
 function readOpen(v){if(!obj(v)||!num(v.at)||!obj(v.sc))return null;const {sc,msgs,turns}=v,said=list(msgs).filter(m=>obj(m)&&m.role==='user').length;
   if(![sc.id,sc.vi,sc.role,sc.me].every(word)||!list(sc.goals).length||!sc.goals.every(g=>Array.isArray(g)&&word(g[0])&&word(g[1])))return null;
-  if(!list(msgs).length||!msgs.every(m=>obj(m)&&word(m.content)&&/^(system|user|assistant)$/.test(m.role))||msgs[0].role!=='system'||msgs[msgs.length-1].role==='user')return null;
+  if(!list(msgs).length||!msgs.every(m=>obj(m)&&word(m.content)&&/^(system|user|assistant)$/.test(m.role))||msgs[0].role!=='system'||msgs[msgs.length-1].role==='user'&&!v.over)return null;
   const turn=x=>obj(x)&&word(x.said)&&time(x.react)&&(x.better==null||typeof x.better==='string');if(!Array.isArray(turns)||turns.length!==said||!turns.every(turn))return null;
   return{...v,rate:num(v.rate)?v.rate:0.95,target:num(v.target)?v.target:0,turns:turns.map(x=>({...x,fl:obj(x.fl)&&num(x.fl.ms)&&num(x.fl.words)&&Array.isArray(x.fl.pauses)?x.fl:null})),done:sc.goals.map((g,i)=>!!list(v.done)[i]),touched:list(v.touched),retry:turn(v.retry)?v.retry:word(v.draft)?{said:v.draft}:null}}
 
