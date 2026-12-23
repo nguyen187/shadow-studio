@@ -1,0 +1,11 @@
+body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none}body.talk .main{grid-template-columns:minmax(0,860px);justify-content:center}
+#talk{background:var(--pan);border:1px solid var(--ln);border-radius:14px;padding:16px}#talk h2{font-size:22px}
+.tsc{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:12px 0}
+.goals{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;padding:0;list-style:none}.goals li{font-size:14px;border:1px solid var(--ln);border-radius:8px;padding:4px 10px;background:var(--bg);cursor:pointer}.goals li.done{color:var(--ok);border-color:var(--ok)}
+.chat{height:min(46vh,440px);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--ln);border-radius:12px;background:var(--bg)}
+.msg{max-width:84%;padding:9px 13px;border-radius:14px;line-height:1.5}.msg.ai{align-self:flex-start;background:var(--pan)}.msg.me{align-self:flex-end;background:var(--ink);color:var(--bg)}
+.msg.ai.blur .tx{filter:blur(6px);cursor:pointer;user-select:none}.msg .say{min-height:26px;padding:0 7px;font-size:13px;margin-left:6px}
+.msg small{display:block;opacity:.75;font-size:13px}.fix{align-self:flex-end;max-width:84%;font-size:15px;color:var(--mut);margin-top:-4px}.fix b{color:var(--or)}.fix .say{min-height:26px;padding:0 7px;font-size:13px}
+.tst{min-height:28px;margin:10px 0;font-weight:600}.tin{display:flex;gap:8px;flex:1 1 260px}.tin input{flex:1;min-height:44px;font:16px Inter,sans-serif;padding:0 14px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink)}
+.tsum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}.tsum div{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:14px;color:var(--mut)}.tsum b{display:block;font:800 24px Archivo,sans-serif;color:var(--ink)}
+.tfix{padding-left:20px}.tfix li{margin:8px 0;line-height:1.5}.tfix b{color:var(--or)}
