@@ -9,7 +9,7 @@ const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),json=t=>{try{return JSO
 /* studio2:<id> is a video's transcript and scores. Left out: the dictionary cache, a conversation that is not over (kept for a
    day only) and the loudness of videos, which is measured again by itself. */
 const KEY=/^studio2?:[\w:.-]{1,150}$/,kept=k=>KEY.test(k)&&!/^studio:(bk|lv:|dict\d|talkopen$)/.test(k);
-const SETTINGS=/^studio:talk(cat|hide|lv|mic|plan|rfix|retellset|voice)$/;
+const SETTINGS=/^studio:talk(also|cat|hide|lv|mic|plan|rfix|retellset|voice)$/;
 const len=x=>Array.isArray(x)?x.length:obj(x)?Object.keys(x).length:0,list=x=>Array.isArray(x)?x:[];
 /* data = {key: text}, as in localStorage -> counts to show. Zeros are left out. */
 function sum(data){

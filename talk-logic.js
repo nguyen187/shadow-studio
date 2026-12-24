@@ -55,8 +55,12 @@ function calibrate(room,voice){if(!(voice>0.001)||voice<room*2)return null;
 
 /* ---------- saved corrections ---------- */
 /* Right when every word that was wrong the first time is right now, and the rest is nearly right. compare: index.html */
+/* An auxiliary that the right sentence does not have changes the tense: "has cooked … last night" is not "cooked … last night". */
+const AUX=/^(am|is|are|was|were|be|been|being|has|have|had|do|does|did|will|would)$/,LONG_OF={"'s":['is','has'],"'m":['am'],"'re":['are'],"'ve":['have'],"'d":['had','would'],"'ll":['will']};
+const auxOf=t=>plain(t).split(' ').flatMap(w=>{const m=/('s|'m|'re|'ve|'d|'ll)$/.exec(w);return m?LONG_OF[m[1]]:w==="won't"?['will']:[w.replace(/n't$/,'')]}).filter(w=>AUX.test(w));
+const moreAux=(better,said)=>{const has=new Set(auxOf(better));return plain(said).split(' ').some(w=>{const a=auxOf(w);return a.length>0&&!a.some(x=>has.has(x))&&!/'s$/.test(w)})};
 function grade(compare,better,wrong,said){const r=compare(better,said),was=compare(better,wrong),key=was.st.map((s,i)=>s==='ok'?-1:i).filter(i=>i>=0);
-  return{r,ok:r.score>=80&&key.every(i=>r.st[i]==='ok')&&(!was.extra||!r.extra)}}
+  return{r,ok:r.score>=80&&key.every(i=>r.st[i]==='ok')&&(!was.extra||!r.extra)&&!moreAux(better,said)}}
 const DAYS=[1,3,7,16,35,60];   // days until the next review after the 1st, 2nd… right answer in a row
 /* {box, due} after an answer. again: it was wrong earlier in this round. Practising before the due day changes nothing. */
 function schedule({box,due},ok,again,day){if(!ok)return{box:0,due:day};if(due>day)return{box,due};

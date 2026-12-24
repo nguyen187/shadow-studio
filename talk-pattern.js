@@ -724,16 +724,17 @@ function listen(again,note='Chưa nghe ra chữ nào. Nói lại nhé.'){
 
 function answer(said,react,fl,typed){
   const r=R,c=r.c;r.asking=false;c.said=said;c.react=react;c.typed=!!typed;c.stuck=c.k!=='phone'&&!!fl&&fl.pauses.length>0;
-  const j=r.kind==='pat'?judge(c.ans,said):{ok:!!said&&(r.kind==='hear'?typeOk(c.k,c.v,said,c.voice):sayOk(c.k,c.v,said)),same:true,best:c.model};c.best=j.best;
-  c.undo={item:saved().items[c.id]||null,think:r.think,queue:r.queue,log:r.log.get(c.key)};if(j.ok)right(j.same);else wrong()}
-const grade=c=>c.react!=null&&c.react>c.target||c.stuck?'slow':c.react==null?'untimed':'fast',thought=c=>R.kind==='pat'?think(c.react,c.cue):c.react==null?null:Math.max(0.1,Math.round((c.react-0.5)*100)/100);
+  const card=r.kind==='pat'&&said&&!judge([c.base],said).ok?{kind:'pat',base:c.base,cue:c.cue,rule:c.rule,ans:c.ans}:null;   // the unchanged sentence is not an answer
+  const j=r.kind==='pat'?judge(c.ans,said):{ok:!!said&&(r.kind==='hear'?typeOk(c.k,c.v,said,c.voice):sayOk(c.k,c.v,said)),same:true,best:c.model};c.best=j.best;if(card&&!j.ok&&X.second.knows(card,said))j.ok=true;
+  c.undo={item:saved().items[c.id]||null,log:r.log.get(c.key)};if(j.ok)return right(j.same);wrong();if(card)X.second(card,said).then(yes=>{if(yes)also(r,c)})}
+const grade=c=>c.react!=null&&c.react>c.target||c.stuck?'slow':c.react==null?'untimed':'fast',thought=(c,r=R)=>r.kind==='pat'?think(c.react,c.cue):c.react==null?null:Math.max(0.1,Math.round((c.react-0.5)*100)/100);
 function put(id,item){const v=saved();if(item)v.items[id]=item;else delete v.items[id];store(v)}
 /* Saves one answer at once, so leaving in the middle loses nothing. */
-function record(res){
-  const r=R,c=r.c,day=today(),old=r.log.get(c.key),was=saved().items[c.id]||{box:0,due:day,n:0},l=old?{...old}:{c,first:res,said:c.said,typed:c.typed,react:c.react,target:c.target,think:thought(c),asked:0,missed:false};
-  put(c.id,{...after(was,res,l.missed,day),n:was.n+(old?0:1)});l.asked++;l.last=res;if(res==='wrong')l.missed=true;r.log.set(c.key,l);
-  if(!old){if(res!=='wrong'&&c.react!=null)r.think=nextTarget(r.think,thought(c));else if(!c.said)r.think=nextTarget(r.think,Infinity)}   // only the first answer shows the reflex
-  if(res==='wrong'?l.asked<3:res==='slow'&&!old)r.queue=back(r.queue,{...c,undo:null})}
+function record(res,r=R,c=r.c){
+  const day=today(),old=r.log.get(c.key),was=saved().items[c.id]||{box:0,due:day,n:0},l=old?{...old}:{c,first:res,said:c.said,typed:c.typed,react:c.react,target:c.target,think:thought(c,r),asked:0,missed:false};
+  if(!c.keep)put(c.id,{...after(was,res,l.missed,day),n:was.n+(old?0:1)});c.put=l;c.item=JSON.stringify(saved().items[c.id]);l.asked++;l.last=res;if(res==='wrong')l.missed=true;r.log.set(c.key,l);
+  if(!old){if(res!=='wrong'&&c.react!=null)r.think=nextTarget(r.think,thought(c,r));else if(!c.said)r.think=nextTarget(r.think,Infinity)}   // only the first answer shows the reflex
+  if(res==='wrong'?l.asked<3:res==='slow'&&!old)r.queue=back(r.queue,c.again={...c,undo:null,again:null,keep:false})}
 const model=c=>R.kind==='pat'?c.ans[0]:c.model,voiceOf=c=>R.kind==='pat'?c.best||c.ans[0]:c.dir==='hear'?c.voice:c.model;
 async function right(same,mine){
   const r=R,c=r.c,res=grade(c);record(res);const tm=c.react!=null?`${s1(c.react)} / ${s1(c.target)}`:'';
@@ -752,9 +753,16 @@ async function follow(){
   T.state='listen';const bar=$('ptBar');
   X.hear(end,{live(x,ms,loud,left){if(!X.ending(bar,left))bar.hidden=true;st(x?'🎙 '+x:loud?'🎙 Đang nghe bạn nói…':'🎙 Nói theo đi!');if(!x&&ms>(loud?14000:7000)&&T.hear)T.hear.finish()},
     closing(){T.state='wait';bar.hidden=true},fail(m){typing=true;T.state='next';st(m)},
-    done(x){if(x)R.quiet=0;const ok=!!x&&(R.kind==='pat'?judge(c.ans,x).ok:sayOk(c.k,c.v,x));st(ok?'✓ Đúng rồi.':x?`Máy nghe: “${x}”. Lát nữa thử lại.`:'Chưa nghe ra chữ nào.');later(1500)}})}
-/* Recognition was wrong: take the miss back and count the answer as right, with the time that was measured. */
-function mine(){const r=R,c=r.c,u=c.undo;if(!u||!c.said)return;X.stop();c.undo=null;r.think=u.think;r.queue=u.queue;if(u.log)r.log.set(c.key,u.log);else r.log.delete(c.key);put(c.id,u.item);right(true,true)}
+    done(x){if(x)R.quiet=0;const ok=!!x&&(R.kind==='pat'?judge(c.ans,x).ok:sayOk(c.k,c.v,x));st(ok?'✓ Đúng rồi.':x?`Máy nghe: “${x}”.${c.said&&!c.undo?'':' Lát nữa thử lại.'}`:'Chưa nghe ra chữ nào.');later(1500)}})}
+/* As in talk-burst.js. The day belongs to the pattern, so another sentence of the same pattern may have changed it since. */
+function takeBack(r,c){const u=c.undo;if(!u||!c.said||r.log.get(c.key)!==c.put)return false;c.undo=null;r.queue=r.queue.filter(x=>x!==c.again);if(u.log)r.log.set(c.key,u.log);else r.log.delete(c.key);
+  c.keep=JSON.stringify(saved().items[c.id])!==c.item;if(!c.keep)put(c.id,u.item);return true}
+/* Recognition was wrong: count the answer as right, with the time that was measured. */
+function mine(){if(takeBack(R,R.c)){X.stop();right(true,true)}}
+/* The list refused the answer, but it is right too (talk-second.js): the miss is taken back wherever the round is by now, and the card changes only when it is still the one on the screen. */
+function also(r,c){
+  if(!takeBack(r,c))return;const res=grade(c);record(res,r,c);if(R!==r||r.c!==c||!r.live||!r.shown||el.hidden)return;
+  X.second.show(el,c.best,c.said,res==='slow'&&c.react!=null?` Nhưng chậm: ${s1(c.react)} / ${s1(c.target)}.`:'')}
 /* Nobody answered twice: do not keep listening to an empty room. */
 function rest(){X.stop();R.queue.unshift(R.c);R.live=false;pane(title(),'<p>Đang tạm dừng vì không nghe thấy bạn nói.</p>',[['Tiếp tục','resume','hot'],['Kết thúc','end']])}
 

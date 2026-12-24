@@ -137,19 +137,29 @@ function listen(from){
 function press(){if(T.state==='wait')return;if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(R.over){R.i++;card()}else{X.stop();listen(0)}}
 /* said '' = asked for the answer. */
 function result(said,react){
-  const r=R,x=r.items[r.i],g=said?gradeAny(grade,compare,x,said):{ok:false,en:x.en[0]},a={item:x,said,ok:g.ok,en:g.en},more=x.en.filter(e=>e!==g.en);r.over=true;r.log.push(a);
+  const r=R,x=r.items[r.i],card={kind:'drill',vi:x.vi,rule:r.rule,en:x.en},g=said?gradeAny(grade,compare,x,said):{ok:false,en:x.en[0]},a={item:x,said,ok:g.ok,en:g.en},ask=said&&!g.ok&&!(x.wrong&&same(compare,x.wrong,said)),more=x.en.filter(e=>e!==g.en);r.over=true;r.log.push(a);
   $('btRes').innerHTML=(said?`<div class="res" lang="en">${g.r.html}</div>`:'')+`<p class="tans"><b lang="en">${esc(g.en)}</b> ${say(g.en)}</p>${more.length?`<p class="hint" style="margin:0">Cũng đúng: ${more.map(e=>`<span lang="en">${esc(e)}</span>`).join(' · ')}</p>`:''}<p class="hint" style="margin:0">${esc(r.rule)}</p>${said&&!g.ok?'<button class="btn sm" data-bt="right">Máy nghe nhầm, tôi nói đúng</button>':''}`;
   $('btBar').hidden=true;$('btTxt').blur();$('btForm').hidden=true;$('tBook').querySelector('[data-bt=skip]').hidden=true;
   mic(g.ok?(g.r.score<100||g.r.extra?'✓ Đúng điểm này. Xem lại chữ được tô màu':'✓ Đúng')+(react!=null?`, mở miệng sau ${s1(react)}`:'')+'.':(said?'Chưa đúng. ':'')+'Nghe rồi nói theo.',r.i+1<r.items.length?'Câu tiếp':'Xem kết quả','hot');
   if(document.activeElement===document.body)$('btMic').focus({preventScroll:true});
-  onLeave(keepWrong);X.speak(g.en,0.9)}
+  onLeave(keepWrong);X.speak(g.en,0.9);
+  if(ask){a.wait=true;X.second(card,said).then(yes=>{a.wait=false;if(yes)also(r,a);else if(a.moved)keep(r,a)})}}
+/* The list refused the answer, but it is right too (talk-second.js). The card or the result changes only when it is still on the screen. */
+function also(r,a){
+  if(a.ok||a.saved)return;a.ok=true;const el=$('tBook');if(el.hidden)return;
+  if(R===r&&r.over&&r.log[r.log.length-1]===a&&$('btRes')){const w=$('btRes').querySelector('.res'),b=$('btRes').querySelector('[data-bt=right]'),had=b&&b===document.activeElement;
+    if(w)w.outerHTML=`<p style="margin:0">✓ Câu của bạn cũng đúng: <b lang="en">${esc(a.said)}</b>. Một cách nói khác:</p>`;if(b)b.remove();if(had)$('btMic').focus({preventScroll:true});$('btSt').textContent='✓ Đúng.'}
+  else if(r.end&&r.end.isConnected){const had=el.contains(document.activeElement);draw(r);if(had)el.querySelector('.btn.hot').focus({preventScroll:true})}}
 /* Wrong answers go into the book when the learner moves on, so that a misheard one can be taken back first. */
-function keepWrong(){if(!R)return;for(const a of R.log)if(!a.ok&&!a.saved){a.saved=true;X.keep({better:a.en,said:a.said||'…',why:R.rule,vi:a.item.vi,type:R.type},{vi:'Luyện lỗi'})}}
-function finish(){
-  const r=R,right=r.log.filter(a=>a.ok).length,bad=r.log.length-right;
-  $('tBook').innerHTML=`${head()}<div class="tsum"><div><b>${right}/${r.log.length}</b>câu đúng</div></div><p class="tcap">Quy tắc</p><p style="margin:0">${esc(r.rule)}</p>${bad?`<p class="hint">${bad} câu chưa đúng đã vào Sổ câu sai.</p>`:''}
+/* One that is still being asked about (a.wait) is saved when the answer comes; now: the page closes, so there is no later. */
+function keep(r,a){if(!a.ok&&!a.saved){a.saved=true;X.keep({better:a.en,said:a.said||'…',why:r.rule,vi:a.item.vi,type:r.type},{vi:'Luyện lỗi'})}}
+function keepWrong(now){if(R)for(const a of R.log)if(a.wait&&now!==true)a.moved=true;else keep(R,a)}
+function finish(){const r=R;draw(r);R=null;X.show('tBook')}
+function draw(r){
+  const right=r.log.filter(a=>a.ok).length,bad=r.log.length-right;
+  $('tBook').innerHTML=`<h2>Luyện lỗi: ${esc(NAMES.get(r.type))}</h2><div class="tsum"><div><b>${right}/${r.log.length}</b>câu đúng</div></div><p class="tcap">Quy tắc</p><p style="margin:0">${esc(r.rule)}</p>${bad?`<p class="hint">${bad} câu chưa đúng đã vào Sổ câu sai.</p>`:''}
    <ol class="tfix">${r.log.map(a=>`<li>${a.ok?'✓':'✗'} <span lang="en">${esc(a.en)}</span> ${say(a.en)}<br><span class="hint">${esc(a.item.vi)}${a.said&&!a.ok?`<br>Bạn nói: <span lang="en">${esc(a.said)}</span>`:''}</span></li>`).join('')}</ol><div class="row"><button class="btn hot" data-bt="drill" data-ty="${r.type}">Luyện 6 câu khác</button>${TOBOOK}</div>`;
-  R=null;X.show('tBook')}
+  r.end=$('tBook').querySelector('.tsum')}
 $('tBook').addEventListener('click',e=>{if(e.target.closest('[data-b]')&&R){keepWrong();R=null}},true);   // before talk-review.js draws the book
 $('tBook').addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if(!b)return;const a=b.dataset.bt;
   if(a==='only'){only=b.dataset.ty==='*'?null:b.dataset.ty;$('tBook').querySelectorAll('[data-bt=only]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});$('tBook').querySelectorAll('.tbk li').forEach(x=>x.hidden=only!=null&&x.dataset.ty!==only)}
@@ -157,7 +167,7 @@ $('tBook').addEventListener('click',e=>{const b=e.target.closest('[data-bt]');if
   else if(a==='mic'){if(e.detail<2)press()}else if(a==='skip'){if(T.state!=='wait'){X.stop();result('',null)}}
   else if(a==='right'){const l=R.log[R.log.length-1];if(!l.saved){l.ok=true;b.remove();$('btSt').textContent='✓ Tính là đúng.';$('btMic').focus()}}});
 X.spaces.push(()=>{if(!R||$('tBook').hidden||!$('btMic'))return false;press();return true});
-window.addEventListener('pagehide',keepWrong);
+window.addEventListener('pagehide',()=>keepWrong(true));
 
 X.bt={type:typeOf,natural,bar,li};
 }
