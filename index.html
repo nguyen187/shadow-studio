@@ -158,6 +158,9 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
       <div id="tMicro" hidden></div>
       <div id="tFast" hidden></div>
       <div id="tReplay" hidden></div>
+      <div id="tBurst" hidden></div>
+      <div id="tRetell" hidden></div>
+      <div id="tStat" hidden></div>
     </div>
 
     <div class="desk">
@@ -1240,7 +1243,7 @@ else if(navigator.permissions)navigator.permissions.query({name:'microphone'}).t
 
 /* ---------- Hội thoại lives in talk.js / talk-scenarios.js / talk.css; this is all it may use from here ---------- */
 let setTalk=()=>{};
-window.Studio={$,esc,LS,toast,compare,getMic,rec,SR,enVoice,isTalk:()=>talkOn,
+window.Studio={$,esc,LS,toast,compare,getMic,rec,SR,enVoice,isTalk:()=>talkOn,dict:DICT,look:dictLookMany,shortDef,nrm,
   enterTalk(){talkOn=true;stopAuto();stopReview();stopAll();document.body.classList.add('talk');$('talk').hidden=false;render()},
   leaveTalk(){talkOn=false;document.body.classList.remove('talk');$('talk').hidden=true;render()},
   setTalkHandler(f){setTalk=f}};
@@ -1250,7 +1253,7 @@ const h=location.hash.slice(1);
 if(/^[\w-]{11}$/.test(h))openVideo(h);else{const r=LS.get('studio:recent',[]);if(r[0])openVideo(r[0]);else{$('libBox').hidden=false;$('libBtn').setAttribute('aria-expanded','true');renderLib();render()}}
 }
 </script>
-<script src="talk-scenarios.js"></script><script src="talk-logic.js"></script><script src="talk-local.js"></script><script src="talk.js"></script><script src="talk-review.js"></script><script src="talk-check.js"></script><script src="talk-drill.js"></script><script src="talk-replay.js"></script>
+<script src="talk-scenarios.js"></script><script src="talk-logic.js"></script><script src="talk-local.js"></script><script src="talk.js"></script><script src="talk-review.js"></script><script src="talk-check.js"></script><script src="talk-drill.js"></script><script src="talk-replay.js"></script><script src="talk-help.js"></script><script src="talk-better.js"></script><script src="talk-burst.js"></script><script src="talk-retell.js"></script><script src="talk-stat.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <div id="scanWrap" class="scanw" hidden></div>
 </body></html>

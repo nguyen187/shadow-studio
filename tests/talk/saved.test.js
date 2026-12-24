@@ -16,3 +16,9 @@ test('an unfinished conversation is whole or not offered',()=>{
 test('an ended conversation keeps the last sentence, though nobody answered it',()=>{
   const o={at:1,sc:{id:'a',vi:'b',role:'c',me:'d',goals:[['g','said g']]},msgs:[{role:'system',content:'s'},{role:'assistant',content:'hi'},{role:'user',content:'yo'}],turns:[{said:'yo',react:1}],done:[false]};
   assert.equal(L.readOpen(o),null);const r=L.readOpen({...o,over:true});eq([r.over,r.turns.length],[true,1])});
+test('own situations: notes and phrases are kept only when usable, a draft only when whole',()=>{
+  const m={id:'m',who:'w',where:'h',vi:'',goals:['g']},p=['Could I…','Tôi có thể…'];
+  eq(L.readMine([{...m,notes:'cv',ph:[p,['x'],null,p]},{...m,notes:5,ph:'a'}]),[{...m,notes:'cv',ph:[p]},m]);
+  const d={vi:' Xin  nghỉ ',who:'sếp',where:'văn phòng',goals:['xin nghỉ','',3]};
+  eq(L.draftMine(JSON.stringify(d)),{vi:'Xin nghỉ',who:'sếp',where:'văn phòng',goals:['xin nghỉ']});
+  for(const bad of [null,'x','[]',{...d,who:''},{...d,goals:[]},{...d,goals:'a'}])assert.equal(L.draftMine(bad),null)});

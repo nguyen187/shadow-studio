@@ -1,0 +1,43 @@
+/* node --test tests/talk/ : "Bật câu", the phrase reflex drill */
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
+const ROOT=process.env.SHADOW_ROOT||path.join(__dirname,'..','..'),B=require(path.join(ROOT,'talk-burst.js')),eq=assert.deepEqual;
+const box={window:{}};vm.runInNewContext(fs.readFileSync(path.join(ROOT,'talk-scenarios.js'),'utf8'),box);const SC=box.window.TALK_SCENARIOS;
+const all=SC.flatMap(s=>s.phrases.map(p=>({s,en:p[0],vi:p[1]}))),fill=en=>en.replace(/…/g,' banana bread ').replace(/ +([?.!,])/g,'$1').trim(),ok=(en,said)=>B.judge(en,said).ok;
+const bare=t=>t.toLowerCase().replace(/[^a-z0-9' ]/g,' ');
+test('every phrase passes, however recognition writes it',()=>{assert.ok(all.length>200);for(const {en} of all){const t=fill(en);
+  for(const x of [t,bare(t),t.replace(/’/g,"'").replace(/'/g,''),'Um, '+t,'Well, '+t,t+' please',B.norm(t),en.replace(/…/g,'')])assert.ok(ok(en,x),`${en} <- ${x}`);
+  assert.ok(B.judge(en,t).same,en)}});
+test('no phrase passes for another one of its situation',()=>{for(const {s,en} of all)for(const [o] of s.phrases)if(o!==en){assert.ok(!ok(en,fill(o)),`${en} <- ${o}`);assert.ok(!ok(en,o.replace(/…/g,'')),`${en} <- ${o}`)}});
+test('phrases of all situations are told apart, except the same meaning',()=>{const same=[];for(const a of all)for(const b of all)if(a.en!==b.en&&ok(a.en,fill(b.en)))same.push(a.en+' <- '+b.en);
+  eq(same.sort(),['Do you want to…? <- Do you want to grab lunch?','How much is it? <- How much will it be?','How often do I take it? <- How often should I take it?','How often should I take it? <- How often do I take it?'])});
+test('one missing word is not right, nor is half of the phrase',()=>{const loose=[];
+  for(const {en} of all){const w=B.norm(en).split(' ').filter(x=>x!=='qqq');for(let i=0;i<w.length;i++){const t=w.filter((x,k)=>k!==i).join(' ');if(!t||ok(en,t))loose.push(en+' -'+w[i])}
+    if(w.length>3)assert.ok(!ok(en,w.slice(0,w.length>>1).join(' ')),en);assert.ok(!ok(en,''));assert.ok(!ok(en,'yes'));assert.ok(!ok(en,w[0]))}
+  eq(loose.sort(),LOOSE)});
+/* Read one by one: each is still right English for the prompt. */
+const LOOSE=["Are the bills included? -the", "Are you free on Saturday? -on", "Could we get the bill, please? -please", "For two nights, from Friday. -for", "From Monday to Wednesday. -from", "Hi, I'm… Nice to meet you. -hi", "How about seven o'clock? -oclock", "I'd like a refund, please. -please", "I'm here on vacation. -here", "I'm so sorry I'm late. -so", "I've already restarted it. -have", "I've finished the… -have", "I've got a sore throat. -got", "I've lost my card. -have", "Just a trim, please. -please", "Not too short, please. -please", "Short on the sides, please. -please", "So I decided to… -so", "So I turn left at the bank? -so", "So the total looks too low. -so", "That makes sense. -that", "That sounds good. -that", "That sounds interesting. -that", "The problem was that… -that", "Would you take 750? -hundred"];
+test('other right wordings',()=>{for(const [en,l] of Object.entries(B.ALSO)){const p=all.find(x=>x.en===en);assert.ok(p,'not a phrase any more: '+en);
+  for(const x of l){eq(B.judge(en,fill(x)),{ok:true,same:false},en+' <- '+x);for(const [o] of p.s.phrases)if(o!==en)assert.ok(!ok(o,fill(x)),o+' <- '+x)}}});
+test('contractions, numbers, openings, restarts',()=>{for(const [en,x] of [["I'll have the…",'I will have the pasta'],["I'll have the…","I'll have a salad"],["I've been working as a…","I've been working as an engineer"],['Can I pay by card?','could I pay by card'],['Could I have a window seat?','may I have a window seat please'],['Could you talk to them?','would you talk to them'],
+   ['Would you take 750?','would you take $750'],['Would you take 750?','would you take 7:50'],['Would you take 750?','would you take seven hundred and fifty'],["How about seven o'clock?",'how about 7:00'],["How about seven o'clock?","how about 7 o'clock"],['For two nights, from Friday.','for 2 nights from Friday'],["I'm staying for ten days.",'I am staying for 10 days'],
+   ['Do you want to grab lunch?','do you wanna grab lunch'],['Can I pay by card?','can I pay can I pay by card'],['Can I pay by card?','can I pay by by card'],['It keeps dropping.','it keeps dropping it keeps dropping'],['This is my carry-on.','this is my carry on'],['Are you on LinkedIn?','are you on linked in'],["It's been really noisy.",'it has been really noisy'],["Dinner's on me.",'dinner is on me'],
+   ['Can we do that in another PR?','can we do that in another P.R.'],["I'm in a bit of a hurry.","I'm in a little bit of a hurry"],['You’ve been a great help.',"thank you you've been a great help"]])assert.ok(ok(en,x),`${en} <- ${x}`)});
+test('real mistakes stay mistakes',()=>{for(const [en,x] of [["I'll have the…",'I have the pasta'],["I'll have the…","I'll have then"],["I've been working as a…","I've been working as engineer"],['Can I pay by card?','can you pay by card'],['Would you take 750?','could you take 750'],['Would you take 750?','would you take 715'],["It won't turn on.",'it will turn on'],["I can't sleep because of it.",'I can sleep because of it'],
+   ['I got stuck in traffic.','I get stuck in traffic'],['My job was to…','my job is to build things'],['For two nights, from Friday.','for two night from Friday'],['How much is it?','how much it is'],["I've had a… for three days.",'I had a cold for three days'],['What do you do?','what do you do for fun'],['You can still call me.','can you still call me'],['Can I pay by card?','I want to pay by card'],["I'm not sure I agree.","I'm sure I agree"]])assert.ok(!ok(en,x),`${en} <- ${x}`)});
+test('two phrases with the same Vietnamese take each other',()=>{const a='Sorry, could you say that again?',b='Sorry, could you repeat that?';assert.equal(all.find(x=>x.en===a).vi,all.find(x=>x.en===b).vi);assert.ok(!ok(a,b));eq(B.judge(a,b,[b]),{ok:true,same:false})});
+test('grading is quick on long nonsense',()=>{const t=Date.now(),x='i am so can i a the '.repeat(300);for(const {en} of all)B.judge(en,x);assert.ok(Date.now()-t<2000)});
+
+test('reading time grows with the prompt and is taken off',()=>{assert.ok(B.readTime('Nó hỏng sau khi…')<B.readTime('Cái này giúp anh tiết kiệm thời gian.'));assert.equal(B.readTime('Có mất phí không?'),1.1);assert.equal(B.think(2.1,'Có mất phí không?'),1);assert.equal(B.think(0.5,'Có mất phí không?'),0.1);assert.equal(B.think(null,'a'),null);assert.equal(B.firstThink([]),3);assert.equal(B.firstThink([2,2]),2)});
+test('fast, slow, untimed and wrong are spaced differently',()=>{const D=100,a=(box,res,missed,due=D)=>{const r=B.after({box,due},res,missed,D);return[r.box,r.due-D]};
+  eq(a(0,'fast'),[1,1]);eq(a(0,'slow'),[0,1]);eq(a(1,'fast'),[2,3]);eq(a(1,'slow'),[0,1]);eq(a(3,'fast'),[4,16]);eq(a(3,'slow'),[2,3]);eq(a(3,'untimed'),[3,7]);eq(a(1,'untimed'),[2,3]);
+  eq(a(4,'wrong'),[0,0]);eq(a(0,'fast',true),[1,1]);eq(a(0,'slow',true),[0,1]);eq(a(2,'fast',false,D+2),[2,2]);eq(a(2,'slow',false,D+2),[2,2]);eq(a(2,'wrong',false,D+2),[0,0])});
+const P=n=>Array.from({length:n},(x,i)=>({id:'p'+i})),show=q=>q.map(c=>(c.learn?'+':'')+c.p.id.slice(1)).join(' ');
+test('a round: due first, new ones heard before they are asked, never right after',()=>{
+  eq(show(B.plan(P(30),{},5)),'+0 +1 +2 0 1 2 +3 +4 +5 3 4 5 +6 +7 +8 +9 6 7 8 9');
+  eq(show(B.plan(P(12),{p3:{box:1,due:5},p4:{box:1,due:2},p5:{box:1,due:9}},5,6)),'4 3 +0 +1 +2 +6 0 1 2 6');
+  eq(show(B.plan(P(3),{p0:{box:1,due:5},p1:{box:1,due:5}},5)),'+2 0 1 2');eq(show(B.plan(P(3),{p0:{box:1,due:9},p1:{box:1,due:7},p2:{box:1,due:8}},5)),'1 2 0');eq(B.plan([],{},5),[]);
+  for(let n=2;n<=10;n++){const q=B.plan(P(n),{},1);for(let i=0;i<n;i++){const l=q.findIndex(c=>c.learn&&c.p.id==='p'+i),k=q.findIndex(c=>!c.learn&&c.p.id==='p'+i);assert.ok(l>=0&&k-l>=2,n+' '+i)}}
+  eq(B.back([1,2,3,4],'x'),[1,2,3,'x',4]);eq(B.back([1],'x'),[1,'x'])});
+test('phrases: one entry each, both languages, no slot at the start',()=>{const l=B.phrases(SC);eq(l.length,all.length);for(const p of l){assert.ok(p.en&&p.vi&&p.sc);assert.ok(!/^…/.test(p.en));assert.equal(/…/.test(p.en),/…/.test(p.vi),p.en);assert.ok(!/…/.test(B.aloud(p.en)),p.en)}eq(B.phrases([{},{phrases:[null,['a'],['a','b'],['A.','c']]}]).length,1)});
+test('damaged saved data',()=>{for(const j of [null,undefined,5,'x',[],{},{items:[],runs:{}},{items:{a:null,b:{box:'x',due:1}},runs:[null,{at:'x'},{at:1,react:'a'}]}])eq(B.readBurst(j),{items:{},runs:[]});
+  eq(B.readBurst({items:{a:{box:99,due:3},b:1},runs:[{at:1,react:null},{at:2,react:1.5}]}),{items:{a:{box:6,due:3}},runs:[{at:1,react:null},{at:2,react:1.5}]})});

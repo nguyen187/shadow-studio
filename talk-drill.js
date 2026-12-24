@@ -39,16 +39,17 @@ async function finish(note=''){
   const draw=state=>{pane(`${note?`<p>${esc(note)}</p>`:''}<div class="tsum"><div><b>${avg!=null?s1(avg):'–'}</b>trung bình trước khi mở miệng${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div><div><b>${slow}/${A.length}</b>câu chậm hoặc bỏ qua</div></div>${X.chart(runs(),'Phản xạ ở bài này')}<p class="hint" role="status">${state}</p><ol class="tfix">${A.map(a=>`<li><span lang="en">${esc(a.q)}</span> ${say(a.q)}<br>${a.said?`<b class="mine" lang="en">${esc(a.said)}</b>${a.fix?`<br>→ <span lang="en">${X.mark(a.fix.better,a.said)}</span> ${say(a.fix.better,'Nghe câu sửa')}${a.fix.why?`<br><span class="hint">${esc(a.fix.why)}</span>`:''}`:''}<br><span class="hint${a.react>a.target?' slow':''}">${a.react==null?'Chưa đo được phản xạ':`${s1(a.react)} / ${s1(a.target)} ${a.react>a.target?'· chậm':'✓'}`}</span>`:'<span class="hint slow">Bỏ qua</span>'}</li>`).join('')}</ol>`,[['Làm lượt nữa','go','hot'],...(A.some(a=>a.fix)&&X.drill?[['Luyện câu sai','drill']]:[]),['Quay lại','back']])};
   const said=A.filter(a=>a.said);if(!said.length){draw('Chưa có câu trả lời nào.');X.show('tFast');return}
   draw('Đang xem lại các câu trả lời…');X.show('tFast');let msg;
-  try{let cl=T.engine==='claude';const S={type:'string'},item={n:{type:'integer'},better:S,...(cl?{why:S,vi:S}:{})};
+  try{let cl=T.engine==='claude';const S={type:'string'},item={n:{type:'integer'},better:S,...(cl?{why:S,vi:S,type:S}:{})};
     const raw=await X.ask([{role:'system',content:X.fixRules+' Each numbered line has a question and the learner\'s answer. Correct only the answers, never the questions. Return one item for every line, with its number n.'+(cl?' '+X.fixWhy:'')},{role:'user',content:said.map((a,i)=>`${i+1}. Question: ${a.q} Answer: ${a.said}`).join('\n')}],
       {temperature:0,careful:true,format:{type:'object',properties:{answers:{type:'array',items:{type:'object',properties:item,required:Object.keys(item)},minItems:said.length,maxItems:said.length}},required:['answers']}});
     const {fixes,missing}=pickFixes(raw,said.map(a=>a.said),compare);cl=T.engine==='claude';   // who really answered
     if(!cl)fixes.forEach((f,i)=>{if(f)fixes[i]=tSafe(said[i].said,f.better)?{better:f.better,why:'',vi:''}:null});
-    said.forEach((a,i)=>{if(fixes[i]){a.fix=fixes[i];X.keep({better:a.fix.better,said:a.said,why:a.fix.why,vi:a.fix.vi},{vi:'Hỏi nhanh đáp nhanh'})}});
+    said.forEach((a,i)=>{if(fixes[i]){a.fix=fixes[i];X.keep({better:a.fix.better,said:a.said,why:a.fix.why,vi:a.fix.vi,type:X.bt?X.bt.type(a.fix.type):''},{vi:'Hỏi nhanh đáp nhanh'})}});
     const n=fixes.filter(Boolean).length;msg=(n?`${n} câu nên sửa, đã vào Sổ câu sai.`:missing<said.length?'Không thấy lỗi nào.':'')+(missing?` ${missing} câu chưa kiểm tra được.`:'')+(cl?'':' Model nhỏ trên máy đôi khi bỏ sót hoặc sửa sai.')}
   catch(e){msg='Chưa kiểm tra lỗi được: '+esc(e.message)+'.'}
   if(k===T.tok&&R===r&&!$('tFast').hidden){draw(msg);if(X.onDone)X.onDone()}}
 function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush()}
+X.tools.push({id:'fast',label:'⚡ Hỏi nhanh đáp nhanh',title:'8 câu hỏi liền nhau, đáp ngay',open:()=>X.fast(X.cat())});
 X.spaces.push(()=>{if($('tFast').hidden||!/^(listen|speak|wait)$/.test(T.state))return false;press();return true});
 $('tFast').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b||e.detail>1)return;const a=b.dataset.f,r=R;
   if(a==='go')go();else if(a==='next')press();else if(a==='skip'){if(/^(listen|speak)$/.test(T.state)){X.stop();next('',null)}}

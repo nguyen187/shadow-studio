@@ -40,6 +40,7 @@ async function playClip(c,k){
       const end=()=>{if(over)return;over=true;clearTimeout(t);if(T.hush===hush)T.hush=null;try{n.stop()}catch(e){}n.disconnect();res(true)},hush=T.hush=end,t=setTimeout(end,len*1000+1500);
       n.onended=end;n.start(0,from,Math.max(0.2,len))})}
   catch(e){return false}}
+X.playClip=(c,k=T.tok)=>playClip(c,k);X.dropClips=dropClips;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let R=null;   // the open conversation: {t, i: line to go on from, on}
 const pane=()=>$('tReplay');

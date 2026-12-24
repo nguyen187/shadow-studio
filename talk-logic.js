@@ -75,7 +75,7 @@ function pickFixes(raw,said,compare){
   for(const x of list)if(x&&Number.isInteger(x.n)&&typeof x.better==='string'&&plain(x.better))by.set(x.n,by.has(x.n)?null:x);
   const alike=(b,w)=>{const s=new Set(plain(b).split(' '));let n=0;for(const x of s)if(w.has(x))n++;return n/Math.max(1,s.size+w.size-n)};let missing=0;
   const fixes=said.map((s,i)=>{const x=by.get(i+1),a=x?alike(x.better,W[i]):0;if(!x||a<0.2||W.some((w,k)=>k!==i&&alike(x.better,w)>a)){missing++;return null}
-    const r=compare(x.better,s);return r.score===100&&!r.extra?null:{better:x.better.trim(),why:String(x.why||'').trim(),vi:String(x.vi||'').trim()}});
+    const r=compare(x.better,s);return r.score===100&&!r.extra?null:{better:x.better.trim(),why:String(x.why||'').trim(),vi:String(x.vi||'').trim(),...(x.type?{type:String(x.type).trim()}:{})}});
   return{fixes,missing}}
 const LOW=1,HIGH=6,tenth=x=>Math.round(Math.min(HIGH,Math.max(LOW,x))*10)/10;
 /* Seconds allowed for the next answer: about 8% less after an answer in time, 10% more after a slow one. react null: not measured. */
@@ -88,9 +88,14 @@ const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),num=x=>typeof x==='numb
 const run=x=>obj(x)&&num(x.at)&&time(x.react);
 const readRuns=v=>list(v).filter(run).map(x=>({...x,qs:list(x.qs).filter(word)}));
 const readHist=v=>{const o={};if(obj(v))for(const k in v){const l=list(v[k]).filter(run);if(l.length)o[k]=l}return o};
+/* [English, Vietnamese] phrases: no empty, repeated or overlong ones. */
+function pairs(l){const seen=new Set();return list(l).filter(p=>Array.isArray(p)&&word(p[0])&&word(p[1])&&p[0].length<=90&&p[1].length<=120&&!seen.has(plain(p[0]))&&seen.add(plain(p[0]))).slice(0,6)}
 const isFix=x=>obj(x)&&word(x.id)&&word(x.better)&&word(x.said),isMine=x=>obj(x)&&word(x.id)&&word(x.who)&&word(x.where)&&list(x.goals).some(word);
 const readFix=v=>list(v).filter(isFix).map(x=>({...x,box:num(x.box)?x.box:0,due:num(x.due)?x.due:0,why:word(x.why)?x.why:'',vi:word(x.vi)?x.vi:''}));
-const readMine=v=>list(v).filter(isMine).map(x=>{const goals=x.goals.filter(word),{en,...m}=x;return{...m,vi:word(x.vi)?x.vi:'',goals,...(list(en).length===goals.length&&en.every(word)?{en}:{})}});
+const readMine=v=>list(v).filter(isMine).map(x=>{const goals=x.goals.filter(word),{en,notes,ph,...m}=x,p=pairs(ph);return{...m,...(word(notes)?{notes}:{}),...(p.length?{ph:p}:{}),vi:word(x.vi)?x.vi:'',goals,...(list(en).length===goals.length&&en.every(word)?{en}:{})}});
+/* A situation written by the model from one line, cleaned; null when it cannot be used. */
+function draftMine(raw){const j=parse(raw),s=(x,n)=>word(x)?x.replace(/\s+/g,' ').trim().slice(0,n):'';if(!obj(j))return null;
+  const d={vi:s(j.vi,60),who:s(j.who,120),where:s(j.where,200),goals:list(j.goals).map(g=>s(g,100)).filter(Boolean).slice(0,3)};return d.who&&d.where&&d.goals.length?d:null}
 /* What the readers skipped, so that saving a list does not throw it away. */
 const skipped=(v,ok)=>list(v).filter(x=>!ok(x));
 function readOpen(v){if(!obj(v)||!num(v.at)||!obj(v.sc))return null;const {sc,msgs,turns}=v,said=list(msgs).filter(m=>obj(m)&&m.role==='user').length;
@@ -110,6 +115,6 @@ function talkLines(msgs,turns){const out=[];let i=0;for(const m of msgs){
   else if(m.role==='user'&&turns[i]){const t=turns[i++],c=t.clip;out.push({me:true,text:t.said,react:t.react??null,better:t.better||'',clip:obj(c)&&word(c.id)&&num(c.from)&&num(c.to)?{id:c.id,from:c.from,to:c.to}:null})}}
   return out}
 
-const L={clipRange,talkLines,readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
+const L={pairs,draftMine,clipRange,talkLines,readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
 if(typeof window!=='undefined')window.TalkLogic=L;else module.exports=L;
 }

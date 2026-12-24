@@ -38,7 +38,7 @@ async function tCheck(){
     :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.'}
 
 /* ---------- screens ---------- */
-const PANES=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay'];
+const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat'];
 const tShow=X.show=id=>{for(const p of PANES)if($(p))$(p).hidden=p!==id;const f=$(id).querySelector('h2,[data-focus]');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}
   if($('talk').getBoundingClientRect().top<0)$('talk').scrollIntoView({block:'start'})};
 /* Leaving in the middle: a sentence that has no answer yet goes back into the box, with its reaction time (T.retry). */
@@ -55,7 +55,7 @@ const tHist=X.hist=id=>readHist(LS.get('studio:talkhist',{}))[id]||[];
 const tLast=id=>tHist(id).findLast(x=>x.react!=null),s1=X.s1=x=>x.toFixed(1).replace('.',',')+'s';
 const tGoal=id=>{const l=tLast(id);return l&&l.react>=0.9?Math.max(0.8,Math.floor(l.react*9)/10):null};   // time target: 10% under the last average
 let cat=LS.get('studio:talkcat','');X.cat=()=>cat;X.catName=c=>(CATS.find(x=>x[0]===c)||[])[1];
-X.level=()=>{const k=$('tLv').value,l=TLV[k]||TLV.easy;return{key:k,text:l[0],rate:l[1]}};X.mic=async()=>!!SR&&getMic();X.spaces=[];   // spaces: what the Space key does outside a conversation
+X.level=()=>{const k=$('tLv').value,l=TLV[k]||TLV.easy;return{key:k,text:l[0],rate:l[1]}};X.mic=async()=>!!SR&&getMic();X.spaces=[];X.tools=[];   // spaces: what the Space key does outside a conversation; tools: exercises offered on the first screen, {id, label, title, open(), count?(): number due, hidden?()}
 const tPick=X.pick=()=>{tStop();T.sc=null;tShow('tPick');const lv=LS.get('studio:talklv','easy');$('tLv').value=TLV[lv]?lv:'easy';$('tHide').checked=LS.get('studio:talkhide',false);
   const all=tAll(),cats=CATS.filter(c=>all.some(s=>s.cat===c[0])),chips=all.length>8&&cats.length>1;if(!chips||!cats.some(c=>c[0]===cat))cat='';
   $('tCats').hidden=!chips;$('tCats').innerHTML=[['','Tất cả'],...cats].map(c=>`<button class="btn${c[0]===cat?' on':''}" data-cat="${c[0]}" aria-pressed="${c[0]===cat}">${c[1]}</button>`).join('');
@@ -76,7 +76,7 @@ function tTry(b,phrase){
     done(x){if(!x)return end('Chưa nghe ra chữ nào.');const r=compare(phrase,x);end(`<b class="${r.score>=90?'ok':''}">${r.score}</b> <span lang="en">${r.html}</span>`)},fail:m=>end(esc(m))})}
 X.spaces.push(()=>{const b=$('tPrep').hidden?null:$('tPrep').querySelector('[data-try].rec');if(b)b.click();return!!b});
 const tPrep=X.prep=id=>{
-  tStop();const s=tAll().find(x=>x.id===id);if(!s)return tPick();const g=tGoal(id),ph=(s.phrases||[]).filter(p=>p&&p[0]);
+  tStop();const s=tAll().find(x=>x.id===id);if(!s)return tPick();X.prepId=id;const g=tGoal(id),ph=(s.phrases||[]).filter(p=>p&&p[0]);
   $('tPrep').innerHTML=`<h2>${esc(s.vi)}</h2><p class="hint">${esc(s.sub||'')}</p><p class="tcap">Bạn cần làm được</p><ol class="tgl">${s.goals.map(x=>`<li>${esc(x[0])}</li>`).join('')}</ol>`+
     (ph.length?`<p class="tcap">Câu hữu ích: nghe rồi nói theo vài lần</p><ul class="tph">${ph.map((p,i)=>`<li>${say(p[0])}${SR?`<button class="btn say" data-try="${i}" aria-label="Nói thử câu này">🎙</button>`:''}<span><b lang="en">${esc(p[0])}</b><br><span class="hint">${esc(p[1]||'')}</span><span class="ptry" role="status"></span></span></li>`).join('')}</ul>`:'')+
     (X.chart?X.chart(tHist(id),'Phản xạ ở tình huống này'):'')+
@@ -120,7 +120,7 @@ const tMeter=X.meter=()=>{try{const ac=rec.ac||(rec.ac=new AudioContext());if(ac
 const tCal=()=>{const c=LS.get('studio:talkmic',null),t=rec.stream&&rec.stream.getAudioTracks()[0];return c&&c.cal&&t&&t.label===c.label&&[c.cal.thr,c.cal.ratio,c.cal.lead].every(Number.isFinite)?c.cal:null};
 /* Listens for one turn, until a silence once words were heard (endWait decides how long) or T.hear.finish().
    live(words, ms, loud, left): left runs from 1 to 0 while the turn is about to end. done(words, reaction, fluency, raw). */
-const tHear=X.hear=async(from,{live,done,fail,closing,voice})=>{   // voice: keep the recording of this turn (talk-replay.js)
+const tHear=X.hear=async(from,{live,done,fail,closing,voice,hold})=>{   // voice: keep the recording of this turn (talk-replay.js). hold: silence does not end it, only finish() (or 4 minutes)
   const k=T.tok;if(!SR)return fail('Trình duyệt này không nhận dạng giọng nói. Gõ câu trả lời, hoặc mở bằng Safari/Chrome.');
   const ok=await getMic();if(k!==T.tok)return;
   if(!ok)return fail('Không dùng được micro. Cho phép micro cho trang này (Safari: menu Safari → Cài đặt cho localhost → Micro), hoặc gõ câu trả lời.');
@@ -154,8 +154,8 @@ const tHear=X.hear=async(from,{live,done,fail,closing,voice})=>{   // voice: kee
     const s=S.list[S.list.length-1],late=Math.max(textAt,opened);
     if(sr&&S.loudAt>late&&n-s.at>6000&&n-late>6000){const r=sr;r.dead=true;base=x;cur='';try{r.abort()}catch(e){}opened=n;setTimeout(()=>{if(!ended&&k===T.tok)tryOpen()},150)}   // it hears sound but stopped giving words
     const quiet=n-Math.max(textAt,S.loudAt),w=S.loudAt>textAt+400?LONG:wait;   // sound after the last words: more words may still come
-    live(x,n-(from||t0),S.loudAt>0&&n-S.loudAt<600,x&&quiet>500?Math.max(0,(w-quiet)/(w-500)):1);
-    if((x&&(quiet>w||n-textAt>6000))||n-t0>90000)me.finish()},50);
+    live(x,n-(from||t0),S.loudAt>0&&n-S.loudAt<600,x&&quiet>500&&!hold?Math.max(0,(w-quiet)/(w-500)):1);
+    if(hold?n-t0>240000:(x&&(quiet>w||n-textAt>6000))||n-t0>90000)me.finish()},50);
   tryOpen()};
 /* The thin bar that runs out before the turn ends by itself. */
 const tEnding=X.ending=(bar,left)=>{const on=left<1;bar.classList.toggle('end',on);if(on){bar.hidden=false;bar.firstElementChild.style.width=left*100+'%'}return on};
@@ -271,14 +271,14 @@ async function tJudge(run,...turns){
     open.forEach(i=>{if(j['g'+i]===true&&!T.touched[i])T.done[i]=true});tGoals();tSave()}catch(e){}}
 const TFIX=[["I'd like a table for two please","I'd like a table for two please"],["she don't like coffee","She doesn't like coffee."],["yes tomorrow is fine","yes tomorrow is fine"],["I work here since three year","I have worked here for three years."],["two nights from friday","two nights from friday"]];
 X.fixRules='You fix sentences spoken by a learner of English. They come from speech recognition, so ignore punctuation and capital letters. Short answers and fragments are normal in conversation. If the grammar and word choice are acceptable, return the same sentence. If there is a real mistake, return it corrected with the fewest changes and the same meaning.';
-X.fixWhy='Also give why: one short sentence in Vietnamese naming the mistake, or an empty string; and vi: a natural Vietnamese translation of the corrected sentence.';
+X.fixWhy='Also give why: one short sentence in Vietnamese naming the mistake, or an empty string; vi: a natural Vietnamese translation of the corrected sentence; and type: the kind of the mistake, or of the first one if there are several: tense, article, plural, preposition, agreement, word order, missing word, word choice, verb form or other.';   // the kinds: TYPES in talk-better.js
 async function tFix(turn,el,run){
-  try{const cl=T.engine==='claude',F={temperature:0,careful:true,format:{type:'object',properties:{better:{type:'string'},...(cl?{why:{type:'string'},vi:{type:'string'}}:{})},required:['better']}};
+  try{const cl=T.engine==='claude',F={temperature:0,careful:true,format:{type:'object',properties:{better:{type:'string'},...(cl?{why:{type:'string'},vi:{type:'string'},type:{type:'string'}}:{})},required:['better']}};
     const j=JSON.parse(await tAsk([{role:'system',content:X.fixRules+' Never answer the sentence.'+(cl?' '+X.fixWhy:'')},
       ...TFIX.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({better:b})}]),{role:'user',content:turn.said}],F));
     const by=T.engine==='claude';turn.checked=true;let b=String(j.better||'').trim();if(!by&&b&&!tSafe(turn.said,b))b='';   // the local model sometimes rewrites instead of correcting
     const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)){if(run===T.run)tSave();return}
-    turn.better=b;turn.why=by?String(j.why||''):'';turn.vi=by?String(j.vi||''):'';   // the small local model explains grammar wrongly too often
+    turn.better=b;turn.why=by?String(j.why||''):'';turn.vi=by?String(j.vi||''):'';turn.type=by&&X.bt?X.bt.type(j.type):'';   // the small local model explains grammar wrongly too often
     if(X.keep)X.keep(turn,T.sc);
     if(run!==T.run)return;
     tShowFix(turn,el);tSave();tScroll()}catch(e){}}
@@ -303,10 +303,11 @@ async function tFinish(){
   const next=tGoal(s.id),D=$('tDone');
   D.innerHTML=`<h2>${esc(s.vi)}: ${done}/${s.goals.length} mục tiêu</h2><div class="tsum"><div><b>${avg!=null?s1(avg):'–'}</b>trung bình trước khi mở miệng${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div>${T.target&&rs.length?`<div><b>${hit}/${rs.length}</b>lượt kịp ${s1(T.target)}</div>`:''}${fl&&fl.wpm?`<div><b>${fl.wpm}</b>từ mỗi phút khi đang nói</div>`:''}${fl?`<div><b>${fl.pauses}</b>lần ngừng hơn 1 giây giữa câu${fl.pauses?` (lâu nhất ${s1(fl.longest/1000)})`:''}</div>`:''}<div><b>${T.turns.length}</b>lượt nói${fl&&fl.turns<spoken?` (đo được tốc độ ở ${fl.turns})`:''}</div><div><b>${bad.length}</b>câu nên sửa</div></div>`+
    (X.chart?X.chart(tHist(s.id),'Phản xạ ở tình huống này'):'')+
-   (bad.length?`<p style="margin:14px 0 0"><b>Nghe rồi nói lại từng câu cho trơn miệng:</b></p><ol class="tfix">${bad.map(t=>`<li><span lang="en">${tMark(t)}</span> ${say(t.better)}<br><span class="hint">Bạn nói: ${esc(t.said)}${t.why?` · ${esc(t.why)}`:''}</span></li>`).join('')}</ol>`:'')+
+   (bad.length?`<p style="margin:14px 0 0"><b>Nghe rồi nói lại từng câu cho trơn miệng:</b></p><ol class="tfix">${bad.map(t=>`<li><span lang="en">${tMark(t)}</span> ${say(t.better)}<br><span class="hint">Bạn nói: ${esc(t.said)}${t.why?` · ${esc(t.why)}`:''}</span></li>`).join('')}</ol>`:'')+(X.bt?'<div id="btNat"></div>':'')+
    `<p class="hint">${T.engine==='claude'?'Câu sửa do Claude viết.':'Câu sửa do model nhỏ chạy trên máy bạn viết, đôi khi bỏ sót lỗi hoặc sửa sai.'} Máy cũng có thể nghe nhầm lời bạn.</p><div class="row">${next?`<button class="btn hot" data-a="fast">Nói lại nhanh hơn (trong ${s1(next)})</button>`:''}<button class="btn${next?'':' hot'}" data-a="again">Nói lại tình huống này</button>${X.replay?'<button class="btn" data-a="replay">🔁 Nghe lại cả cuộc</button>':''}${bad.length&&X.drill?'<button class="btn" data-a="drill">Luyện câu sai</button>':''}<button class="btn" data-a="other">Tình huống khác</button></div>`;
   T.sc=null;tShow('tDone');
   D.onclick=e=>{const a=(e.target.closest('[data-a]')||{dataset:{}}).dataset.a;if(a==='fast')tStart(s.id,next);else if(a==='again')tStart(s.id);else if(a==='other')tPick();else if(a==='replay')X.replay(at,()=>tShow('tDone'));else if(a==='drill')X.drill(bad.map(t=>t.better))};
+  if(X.bt)X.bt.natural($('btNat'),{msgs:T.msgs,turns:T.turns,sc:s});
   if(X.onDone)X.onDone()}
 window.addEventListener('pagehide',()=>{if(isTalk()){tPause();tStop()}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&isTalk())tPick()});   // back from Safari's page cache

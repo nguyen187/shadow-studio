@@ -201,7 +201,7 @@ window.TALK_SCENARIOS=[
   open:"Hey! Long time no see. What's up?",
   facts:'Chris works until 6 pm on Friday, is free on Saturday from 4 pm, and is busy on Sunday with family. Chris loves movies and Korean food, and does not like loud bars. Chris has a car and can pick people up.',
   goals:[['Rủ đi làm gì đó','invited Chris to do something, for example a movie, dinner or a trip'],['Hẹn ngày giờ','suggested a day or a time'],['Hẹn chỗ gặp','said or asked where to meet, for example at the cinema']],
-  phrases:[["Do you want to…?",'Đi… không?'],["Are you free on Saturday?",'Thứ Bảy rảnh không?'],["How about seven o'clock?",'Bảy giờ nhé?'],["Let's meet at…",'Gặp nhau ở… nhé.'],["That works for me.",'Vậy tôi được đấy.'],["Can I bring a friend?",'Tôi rủ thêm bạn được không?']],
+  phrases:[["Do you want to…?",'Bạn muốn… không?'],["Are you free on Saturday?",'Thứ Bảy rảnh không?'],["How about seven o'clock?",'Bảy giờ nhé?'],["Let's meet at…",'Gặp nhau ở… nhé.'],["That works for me.",'Vậy tôi được đấy.'],["Can I bring a friend?",'Tôi rủ thêm bạn được không?']],
   twists:['Say you are short of money this month, and ask for something cheaper.','Say you have to work late that day, and ask for another time.','Ask if you can bring your cousin, who is visiting.']},
  {id:'meetup',cat:'social',vi:'Làm quen ở buổi meetup',sub:'Người mới gặp',role:'Zoe, a software developer at a tech meetup',me:'guest',
   open:"Hi, is this seat free? I'm Zoe, by the way. Is this your first time here?",

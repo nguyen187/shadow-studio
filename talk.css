@@ -27,3 +27,23 @@ body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none
 .tph .rec{background:var(--bad);border-color:var(--bad);color:light-dark(#fff,#121212)}.ptry{display:block;font-size:15px}.goals .fin{background:var(--or);border-color:light-dark(#b83a00,#ff7a45);color:var(--orInk);font-weight:700}
 #talk .hint.slow{color:var(--warn)}.tfix .mine{color:var(--ink)}
 #tReplay .msg.now{outline:3px solid var(--co);outline-offset:1px}#tReplay .chat{position:relative}
+.tform textarea{display:block;width:100%;margin-top:4px;font:16px/1.45 Inter,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);resize:vertical}.tdraft{border-bottom:1px solid var(--ln);padding-bottom:10px}
+#tToday{border:1px solid var(--ln);border-radius:12px;padding:12px;margin:12px 0;background:var(--bg)}.stH{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.stH .sm{margin-left:auto}.stP{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+#talk .stP .btn{width:100%;height:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:8px 14px;text-align:left}.stP small{font-size:13px;font-weight:400;opacity:.85}
+.stB rect{fill:var(--co)}.stB .hit{fill:transparent}.stB svg{max-width:560px!important}.stB text{font-size:10px!important;fill:var(--mut)!important}.stT{overflow-x:auto}.stT table{border-collapse:collapse;width:100%;font-size:15px}.stT th,.stT td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--ln);font-weight:400}.stT thead th{color:var(--mut);font-size:14px}.stT tbody td{font-variant-numeric:tabular-nums}.stUp{color:var(--ok)}.stDn{color:var(--warn)}.stK{margin:4px 0 12px;padding-left:20px;line-height:1.7}
+/* talk-better.js: natural versions, kinds of mistakes */
+.tbk li[hidden]{display:none}.btr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}#talk .btr .btn{min-height:32px}.btr .rec{background:var(--bad);border-color:var(--bad);color:light-dark(#fff,#121212)}
+.btl{list-style:none;margin:0;padding:0}.btl li{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--ln)}
+/* talk-retell.js: Kể 3 lần */
+.rtc .card span{display:block;font-size:14px;color:var(--mut)}#talk #rtOwn .btn{margin:0}.rtq{margin:10px 0}.rth{line-height:1.6}.rtn{font:800 56px/1.1 Archivo,sans-serif;font-variant-numeric:tabular-nums;margin-top:12px}.rts{min-height:76px}.rtok{font-size:14px;font-weight:600;color:var(--ok)}
+.rtt{width:100%;max-width:560px;border-collapse:collapse;margin:12px 0;font-size:15px}.rtt th,.rtt td{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right;font-variant-numeric:tabular-nums}.rtt tbody th{text-align:left;font-weight:400;color:var(--mut)}.rtt .rtm td{font:800 22px Archivo,sans-serif}.rtt .rtm th{color:var(--ink);font-weight:600}
+.tchart polyline.rt1{stroke:var(--mut);stroke-dasharray:4 3}.tchart .dot.rt1{fill:var(--mut)}
+/* Bật câu (talk-burst.js) */
+.bq-vi{margin:10px 0 2px}.bq-sc{margin:0 0 8px}.bq-en{font-weight:700}.bq-en b{color:light-dark(#b83a00,#ff7a45)}.bq-in p{margin:4px 0}.bq-t{display:flex;gap:8px;align-items:center;min-height:32px;font-size:15px}
+/* help inside the chat (talk-help.js) */
+.hpop{position:fixed;z-index:60;box-sizing:border-box;width:min(340px,calc(100vw - 16px));max-height:min(60vh,420px);overflow:auto;padding:12px;border:1px solid var(--ln);border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 8px 28px rgb(0 0 0/.22);line-height:1.45;font-size:15px}
+.hpop p{margin:6px 0 0}.hpop .row{margin-top:8px;gap:6px}.hpop .row:empty{display:none}.hphd{display:flex;align-items:center;gap:6px}.hphd>b{font-size:18px;overflow-wrap:anywhere}.hphd .ipa{flex:1}#talk .ipa{color:light-dark(#b83a00,#ff7a45)}
+.hpd{margin:6px 0 0;padding-left:20px}.hpd:empty{display:none}.hpd li{margin:3px 0}.hpd i{color:var(--mut);font-style:normal;font-size:13px}.hpc{padding:8px 10px;border-radius:8px;background:var(--pan)}
+.hpop [aria-disabled=true]{opacity:.45}.hptr{margin-top:4px;padding-top:4px;border-top:1px solid var(--ln);font-size:15px}
+::highlight(hp){background-color:light-dark(#ffd9c7,#6b3216);color:light-dark(#16120f,#f3eee9)}
+.msg.ai:not(.blur) .tx,.tph [lang=en],.tfix [lang=en]:not(.mine),.fix [lang=en],#tReplay .msg.ai [lang=en],.tbk [lang=en]{cursor:pointer}
