@@ -19,3 +19,7 @@ test('remembered answers: bounded, and damaged data is skipped',()=>{
   for(const j of [null,undefined,5,'x',{},[null],[1,{},'','y'.repeat(2000)]])eq(S.readAlso(j),[]);eq(S.readAlso(['a',null,'b','a']),['a','b']);eq(S.addAlso(['a','b'],'a'),['b','a']);eq(S.addAlso('junk','a'),['a']);
   let l=[];for(let i=0;i<S.MAX+20;i++)l=S.addAlso(l,'k'+i);assert.equal(l.length,S.MAX);assert.equal(l.at(-1),'k'+(S.MAX+19))});
 test('in the backup, but not counted as practice',()=>{assert.ok(kept('studio:talkalso'));eq(sum({'studio:talkalso':'["a"]'}),{})});
+test('another person than in the task is not asked about',()=>{const calls={kind:'pat',base:'She calls the doctor.',cue:'ngày mai',rule:'r',ans:["She'll call the doctor tomorrow."]};
+  assert.equal(S.sameWho(calls,"tomorrow i'm going to phone the doctor"),false);assert.equal(S.sameWho(calls,"tomorrow she's going to phone the doctor"),true);
+  assert.equal(S.sameWho({...calls,base:'Open the window.',cue:'lịch sự hơn',ans:['Could you open the window, please?']},'i was wondering if we could open it'),true);
+  assert.equal(S.sameWho(drill,'he cooked dinner last night'),false);assert.equal(S.sameWho(drill,'last night she made dinner'),true)});

@@ -4,7 +4,7 @@
 // Each case: exercise, card, what was said, right or wrong. All are refused by the lists of the exercises. Labels were written before the first run.
 import {createRequire} from 'node:module';
 import {compare,scenarios,ms} from './lib.mjs';
-const need=createRequire(import.meta.url),B=need('../../talk-burst.js'),P=need('../../talk-pattern.js'),D=need('../../talk-better.js'),{grade}=need('../../talk-logic.js'),{secondAsk,accepted}=need('../../talk-second.js');
+const need=createRequire(import.meta.url),B=need('../../talk-burst.js'),P=need('../../talk-pattern.js'),D=need('../../talk-better.js'),{grade}=need('../../talk-logic.js'),{secondAsk,accepted,sameWho}=need('../../talk-second.js');
 const phrases=B.phrases(scenarios()),R={
  past:'Chuyện đã xong thì động từ phải ở quá khứ: I went home.',plural:'Từ hai trở lên thì danh từ phải thêm -s: two books.',prep:'Sau listen phải có to: I listen to music.',art:'Danh từ đếm được số ít cần a hoặc an: I have a dog.',third:'Với he, she, it, động từ hiện tại thêm -s: She works here.'};
 const DR={shop:{vi:'Hôm qua tôi đã đi mua sắm với mẹ.',rule:R.past,en:['I went shopping with my mom yesterday.'],wrong:'I go shopping with my mom yesterday.'},
@@ -50,7 +50,7 @@ if(!process.env.ASK||bad.length){for(const x of all)if(x.c.kind==='pat')console.
 const todo=all.filter(x=>!process.env.ONLY||new RegExp(process.env.ONLY).test(x.said)).slice(+process.argv[2]||0,+process.argv[3]||undefined),times=[],out=[];let i=0;
 await Promise.all([0,1,2].map(async()=>{while(i<todo.length){const x=todo[i++],{messages,format}=secondAsk(x.c,x.said),t=performance.now();
   try{const r=await fetch(process.env.ASK+'/api/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,format,temperature:0,...(process.env.CAREFUL?{careful:true}:{})})}),j=await r.json();if(j.engine!=='claude')throw new Error(j.error||j.engine);
-    const took=performance.now()-t,yes=accepted(j.text,x.said);times.push(took);out.push({...x,yes});if(yes!==x.right||process.env.ALL)console.log(yes===x.right?'ok  ':x.right?'REFUSED ':'ACCEPTED',Math.round(took),x.said,'<',x.c.cue||x.c.vi,'>',j.text)}
+    const took=performance.now()-t,yes=sameWho(x.c,x.said)&&accepted(j.text,x.said);times.push(took);out.push({...x,yes});if(yes!==x.right||process.env.ALL)console.log(yes===x.right?'ok  ':x.right?'REFUSED ':'ACCEPTED',Math.round(took),x.said,'<',x.c.cue||x.c.vi,'>',j.text)}
   catch(e){console.log('FAILED',x.said,e.message)}}}));
 const R1=out.filter(x=>x.right),W=out.filter(x=>!x.right);
 console.log(`right but refused ${R1.filter(x=>!x.yes).length}/${R1.length}; wrong but accepted ${W.filter(x=>x.yes).length}/${W.length}; ${ms(times)}; over 4 s: ${times.filter(t=>t>4000).length}`);
