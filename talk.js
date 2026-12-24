@@ -1,7 +1,7 @@
 /* Tab Hội thoại: goal-oriented talk with Claude or a local model (serve.py /api/talk). Classic script, loaded after the
    main one; everything shared comes from window.Studio (index.html). Saved corrections, progress and the learner's own
    scenarios are in talk-review.js, the microphone check in talk-check.js, the reflex drill in
-   talk-drill.js: they plug into window.Talk. What only computes is in
+   talk-drill.js, listening again in talk-replay.js: they plug into window.Talk. What only computes is in
    talk-logic.js. */
 {
 const {$,esc,LS,toast,compare,getMic,rec,SR,enVoice,isTalk,enterTalk,leaveTalk,setTalkHandler}=window.Studio;
@@ -38,12 +38,12 @@ async function tCheck(){
     :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.'}
 
 /* ---------- screens ---------- */
-const PANES=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast'];
+const PANES=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay'];
 const tShow=X.show=id=>{for(const p of PANES)if($(p))$(p).hidden=p!==id;const f=$(id).querySelector('h2,[data-focus]');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}
   if($('talk').getBoundingClientRect().top<0)$('talk').scrollIntoView({block:'start'})};
 /* Leaving in the middle: a sentence that has no answer yet goes back into the box, with its reaction time (T.retry). */
 function tPause(){if(!T.sc)return;const p=T.hear&&T.hear.peek();if(T.cut){if(T.state==='speak')T.skip();else if(T.undo)T.undo()}else if(p&&!T.over)tKeep(p);tSave()}
-const tKeep=({said,react,spoken,fl})=>{T.retry={said,react,spoken,fl};$('tTxt').value=said};
+const tKeep=({said,react,spoken,fl,clip})=>{T.retry={said,react,spoken,fl,clip};$('tTxt').value=said};
 /* The microphone is let go a minute after leaving, unless something else has used it since. */
 function tFreeMic(){const left=Date.now();clearTimeout(T.free);const f=()=>{if(isTalk()||rec.on)return;if(rec.asking){T.free=setTimeout(f,60000);return}if(!rec.stream||rec.usedAt>left)return;rec.stream.getTracks().forEach(x=>x.stop());rec.stream=null};T.free=setTimeout(f,60000)}
 function setTalk(on){
@@ -120,19 +120,19 @@ const tMeter=X.meter=()=>{try{const ac=rec.ac||(rec.ac=new AudioContext());if(ac
 const tCal=()=>{const c=LS.get('studio:talkmic',null),t=rec.stream&&rec.stream.getAudioTracks()[0];return c&&c.cal&&t&&t.label===c.label&&[c.cal.thr,c.cal.ratio,c.cal.lead].every(Number.isFinite)?c.cal:null};
 /* Listens for one turn, until a silence once words were heard (endWait decides how long) or T.hear.finish().
    live(words, ms, loud, left): left runs from 1 to 0 while the turn is about to end. done(words, reaction, fluency, raw). */
-const tHear=X.hear=async(from,{live,done,fail,closing})=>{
+const tHear=X.hear=async(from,{live,done,fail,closing,voice})=>{   // voice: keep the recording of this turn (talk-replay.js)
   const k=T.tok;if(!SR)return fail('Trình duyệt này không nhận dạng giọng nói. Gõ câu trả lời, hoặc mở bằng Safari/Chrome.');
   const ok=await getMic();if(k!==T.tok)return;
   if(!ok)return fail('Không dùng được micro. Cho phép micro cho trang này (Safari: menu Safari → Cài đặt cho localhost → Micro), hoặc gõ câu trả lời.');
-  const t0=now(),meter=tMeter(),cal=tCal(),S=Sound(t0,{cal,lead:cal?cal.lead:250,noise:T.noise}),raw=[];let base='',cur='',sr=null,ended=false,firstAt=0,textAt=0,opened=t0,quick=0,wait=LONG;
+  const t0=now(),meter=tMeter(),cal=tCal(),S=Sound(t0,{cal,lead:cal?cal.lead:250,noise:T.noise}),raw=[];let base='',cur='',sr=null,ended=false,firstAt=0,textAt=0,opened=t0,quick=0,wait=LONG,tape=voice&&X.record?X.record():null;
   const text=()=>(base+' '+cur).trim(),count=()=>text().split(/\s+/).filter(Boolean).length;
   const shut=()=>{clearInterval(tick);ended=true;if(meter)meter.close()};
-  const kill=()=>{shut();if(sr){sr.dead=true;try{sr.abort()}catch(e){}sr=null}if(T.hear===me)T.hear=null};
+  const kill=()=>{shut();if(tape)tape.stop();if(sr){sr.dead=true;try{sr.abort()}catch(e){}sr=null}if(T.hear===me)T.hear=null};
   const giveUp=m=>{kill();fail(m)};
-  const heard=till=>({said:text(),react:S.onset&&from?Math.max(0,S.onset-from)/1000:null,spoken:!!from,fl:text()?S.fluency(count(),till):null});
+  const heard=till=>({said:text(),react:S.onset&&from?Math.max(0,S.onset-from)/1000:null,spoken:!!from,fl:text()?S.fluency(count(),till):null,clip:tape&&text()?tape.keep((S.real()[0]||{}).at,firstAt,Math.max(S.loudAt,textAt)):null});
   const me=T.hear={stop:kill,peek:()=>text()?heard(textAt):null,finish(){
     if(ended||now()-t0<350)return;shut();closing();T.noise=S.noise;const spokenTill=textAt;let sent=false;   // 350 ms: the second half of a double click
-    const send=()=>{if(sent||k!==T.tok)return;sent=true;const h=heard(spokenTill);kill();done(h.said,h.react,h.fl,{t0,firstAt,textAt:spokenTill,onset:S.onset,raw})};
+    const send=()=>{if(sent||k!==T.tok)return;sent=true;const h=heard(spokenTill);kill();done(h.said,h.react,h.fl,{t0,firstAt,textAt:spokenTill,onset:S.onset,raw,clip:h.clip})};
     if(sr){sr.onend=send;setTimeout(send,1200);try{sr.stop()}catch(e){send()}}else send()}};
   const words=()=>{if(!text())return;textAt=now();wait=endWait(text());if(!firstAt){firstAt=textAt;S.words(textAt,count())}};
   const open=()=>{const r=sr=new SR();opened=now();r.lang='en-US';r.continuous=true;r.interimResults=true;
@@ -200,9 +200,9 @@ function tGoals(){$('tGoals').innerHTML=T.sc.goals.map((g,i)=>`<li><button data-
 $('tGoals').onclick=e=>{const l=e.target.closest('button');if(!l||!T.sc)return;if('fin'in l.dataset){$('tEnd').click();return}const i=+l.dataset.i;T.done[i]=!T.done[i];T.touched[i]=true;tGoals();tSave();if(e.detail===0)$('tGoals').querySelectorAll('button')[i].focus()};   // touched: the judge leaves it alone
 function tListen(){
   tSt('listen','🎙 …');const from=T.heardAt,g=T.target;$('tBar').hidden=!g;
-  tHear(from,{live(x,ms,loud,left){const w=ms/1000;if(!tEnding($('tBar'),left)&&(x||loud))$('tBar').hidden=!g;if(g&&!x&&!loud){$('tBar').firstElementChild.style.width=Math.min(100,w/g*100)+'%';$('tBar').classList.toggle('late',w>g)}
+  tHear(from,{voice:true,live(x,ms,loud,left){const w=ms/1000;if(!tEnding($('tBar'),left)&&(x||loud))$('tBar').hidden=!g;if(g&&!x&&!loud){$('tBar').firstElementChild.style.width=Math.min(100,w/g*100)+'%';$('tBar').classList.toggle('late',w>g)}
       $('tSt').textContent=x?'🎙 '+x:loud?'🎙 Đang nghe bạn nói…':w<Math.max(3,g+1)?`🎙 Đáp đi! ${s1(w)}${g?' / '+s1(g):''}`:`🎙 ${s1(w)}… bí thì mở đầu bằng: “Well, let me think…”`},
-    done(x,react,fl){if(x)tSend(x,react,!!from,fl);else{T.heardAt=0;tSt('idle','Chưa nghe ra chữ nào. Bấm Nói để thử lại.')}},
+    done(x,react,fl,h){if(x)tSend(x,react,!!from,fl,h.clip);else{T.heardAt=0;tSt('idle','Chưa nghe ra chữ nào. Bấm Nói để thử lại.')}},
     closing(){tSt('wait')},fail(m){tSt('idle',m)}})}
 function tMe(turn){
   const {said,react}=turn,m=document.createElement('div'),fx=document.createElement('div');m.className='msg me';m.innerHTML=`<span lang="en">${esc(said)}</span>`+(react!=null?`<small>mở miệng sau ${s1(react)}${T.target?react<=T.target?' ✓ đạt':' · chậm hơn mục tiêu':''}</small>`:turn.spoken?'<small>chưa đo được phản xạ</small>':'');
@@ -210,9 +210,9 @@ function tMe(turn){
 const tMark=t=>X.mark(t.better,t.said);
 X.mark=(better,said)=>{const r=compare(better,said);return r.rw.map((w,i)=>r.st[i]==='ok'?esc(w):`<b>${esc(w)}</b>`).join(' ')};   // the corrected sentence with the changed words marked
 function tShowFix(t,el){el.innerHTML=`→ <span lang="en">${tMark(t)}</span> ${say(t.better,'Nghe câu sửa')}${t.why?`<br>${esc(t.why)}`:''}`;el.hidden=false}
-function tSend(text,react,spoken,fl){
+function tSend(text,react,spoken,fl,clip){
   if(T.retry&&$('tTxt').value.trim()===T.retry.said)$('tTxt').value='';T.retry=null;
-  const turn={said:text,react,better:'',spoken:!!spoken,fl:fl||null};T.turns.push(turn);const {m,fx}=tMe(turn);
+  const turn={said:text,react,better:'',spoken:!!spoken,fl:fl||null,clip:clip||null};T.turns.push(turn);const {m,fx}=tMe(turn);
   T.msgs.push({role:'user',content:text});tSave();
   tReply(T.msgs,{turn,fx,undo(){T.turns.pop();T.msgs.pop();m.remove();fx.remove();tKeep(turn)}})}
 
@@ -283,7 +283,7 @@ async function tFix(turn,el,run){
     if(run!==T.run)return;
     tShowFix(turn,el);tSave();tScroll()}catch(e){}}
 $('tMic').onclick=()=>{if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak'){if(T.skip)T.skip()}else if((T.state==='idle'||T.state==='hint')&&!T.over){if(T.state==='hint')tStop();T.heardAt=0;tHush();tListen()}};
-$('tForm').onsubmit=e=>{e.preventDefault();const x=$('tTxt').value.trim();if(!x||!T.sc||T.state==='wait'||T.over)return;if(T.cut){T.skip();if(T.over)return}const o=T.retry&&T.retry.said===x?T.retry:{};tStop();$('tTxt').value='';tSend(x,o.react??null,o.spoken,o.fl)};
+$('tForm').onsubmit=e=>{e.preventDefault();const x=$('tTxt').value.trim();if(!x||!T.sc||T.state==='wait'||T.over)return;if(T.cut){T.skip();if(T.over)return}const o=T.retry&&T.retry.said===x?T.retry:{};tStop();$('tTxt').value='';tSend(x,o.react??null,o.spoken,o.fl,o.clip)};
 $('tTxt').onfocus=()=>{if(T.state==='listen'){tStop();tSt('idle','Gõ câu trả lời, hoặc bấm Nói.')}};$('tTxt').oninput=()=>{if($('tTxt').value.trim())$('tTxt').onfocus()};   // focus can stay in the box, so typing also stops the microphone
 $('tHint').onclick=async()=>{if(!T.sc||T.over||!/^(idle|listen)$/.test(T.state))return;const s=T.sc,g=s.goals.find((x,i)=>!T.done[i]),line=T.msgs[T.msgs.length-1].content;tStop();const k=T.tok;tSt('hint','Đang nghĩ gợi ý…');
   try{const a=JSON.parse(await tAsk([{role:'system',content:`Write one short, simple English sentence that a ${s.me} could say as a direct reply.${g?` If it fits, make it do this: the ${s.me} ${g[1]}.`:''}`},{role:'user',content:`${s.mine?'The other person':s.role.split(',')[0]} says: ${line}`}],{format:{type:'object',properties:{reply:{type:'string'}},required:['reply']}})).reply;
@@ -299,13 +299,14 @@ async function tFinish(){
   await Promise.race([T.q,new Promise(r=>setTimeout(r,45000))]);if(k!==T.tok)return;
   const rs=T.turns.map(t=>t.react).filter(x=>x!=null),avg=rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:null,bad=T.turns.filter(t=>t.better),h=tHist(s.id),old=tLast(s.id),done=T.done.filter(Boolean).length,hit=T.target?rs.filter(x=>x<=T.target).length:0,fl=fluencySum(T.turns.map(t=>t.fl)),spoken=T.turns.filter(t=>t.spoken||t.react!=null).length;
   const was=LS.get('studio:talkhist',{}),all=was&&typeof was==='object'&&!Array.isArray(was)?was:{};all[s.id]=[...h,{at:Date.now(),lv:T.lv,react:avg,turns:T.turns.length,done,bad:bad.length,...(T.target?{target:T.target}:{}),...(fl?{wpm:fl.wpm,pauses:fl.pauses}:{})}].slice(-30);LS.set('studio:talkhist',all);tDrop();
+  const at=Date.now();if(X.keepTalk)X.keepTalk({at,sc:s,rate:T.rate,msgs:T.msgs,turns:T.turns});
   const next=tGoal(s.id),D=$('tDone');
   D.innerHTML=`<h2>${esc(s.vi)}: ${done}/${s.goals.length} mục tiêu</h2><div class="tsum"><div><b>${avg!=null?s1(avg):'–'}</b>trung bình trước khi mở miệng${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div>${T.target&&rs.length?`<div><b>${hit}/${rs.length}</b>lượt kịp ${s1(T.target)}</div>`:''}${fl&&fl.wpm?`<div><b>${fl.wpm}</b>từ mỗi phút khi đang nói</div>`:''}${fl?`<div><b>${fl.pauses}</b>lần ngừng hơn 1 giây giữa câu${fl.pauses?` (lâu nhất ${s1(fl.longest/1000)})`:''}</div>`:''}<div><b>${T.turns.length}</b>lượt nói${fl&&fl.turns<spoken?` (đo được tốc độ ở ${fl.turns})`:''}</div><div><b>${bad.length}</b>câu nên sửa</div></div>`+
    (X.chart?X.chart(tHist(s.id),'Phản xạ ở tình huống này'):'')+
    (bad.length?`<p style="margin:14px 0 0"><b>Nghe rồi nói lại từng câu cho trơn miệng:</b></p><ol class="tfix">${bad.map(t=>`<li><span lang="en">${tMark(t)}</span> ${say(t.better)}<br><span class="hint">Bạn nói: ${esc(t.said)}${t.why?` · ${esc(t.why)}`:''}</span></li>`).join('')}</ol>`:'')+
-   `<p class="hint">${T.engine==='claude'?'Câu sửa do Claude viết.':'Câu sửa do model nhỏ chạy trên máy bạn viết, đôi khi bỏ sót lỗi hoặc sửa sai.'} Máy cũng có thể nghe nhầm lời bạn.</p><div class="row">${next?`<button class="btn hot" data-a="fast">Nói lại nhanh hơn (trong ${s1(next)})</button>`:''}<button class="btn${next?'':' hot'}" data-a="again">Nói lại tình huống này</button>${bad.length&&X.drill?'<button class="btn" data-a="drill">Luyện câu sai</button>':''}<button class="btn" data-a="other">Tình huống khác</button></div>`;
+   `<p class="hint">${T.engine==='claude'?'Câu sửa do Claude viết.':'Câu sửa do model nhỏ chạy trên máy bạn viết, đôi khi bỏ sót lỗi hoặc sửa sai.'} Máy cũng có thể nghe nhầm lời bạn.</p><div class="row">${next?`<button class="btn hot" data-a="fast">Nói lại nhanh hơn (trong ${s1(next)})</button>`:''}<button class="btn${next?'':' hot'}" data-a="again">Nói lại tình huống này</button>${X.replay?'<button class="btn" data-a="replay">🔁 Nghe lại cả cuộc</button>':''}${bad.length&&X.drill?'<button class="btn" data-a="drill">Luyện câu sai</button>':''}<button class="btn" data-a="other">Tình huống khác</button></div>`;
   T.sc=null;tShow('tDone');
-  D.onclick=e=>{const a=(e.target.closest('[data-a]')||{dataset:{}}).dataset.a;if(a==='fast')tStart(s.id,next);else if(a==='again')tStart(s.id);else if(a==='other')tPick();else if(a==='drill')X.drill(bad.map(t=>t.better))};
+  D.onclick=e=>{const a=(e.target.closest('[data-a]')||{dataset:{}}).dataset.a;if(a==='fast')tStart(s.id,next);else if(a==='again')tStart(s.id);else if(a==='other')tPick();else if(a==='replay')X.replay(at,()=>tShow('tDone'));else if(a==='drill')X.drill(bad.map(t=>t.better))};
   if(X.onDone)X.onDone()}
 window.addEventListener('pagehide',()=>{if(isTalk()){tPause();tStop()}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&isTalk())tPick()});   // back from Safari's page cache

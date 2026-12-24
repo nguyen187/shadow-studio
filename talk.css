@@ -26,3 +26,4 @@ body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none
 .tck{list-style:none;margin:12px 0;padding:0}.tck li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--ln);line-height:1.5}.tck .ok,.tck .warn{flex:none;width:22px;font-weight:800;text-align:center}.tck .warn{color:var(--warn)}
 .tph .rec{background:var(--bad);border-color:var(--bad);color:light-dark(#fff,#121212)}.ptry{display:block;font-size:15px}.goals .fin{background:var(--or);border-color:light-dark(#b83a00,#ff7a45);color:var(--orInk);font-weight:700}
 #talk .hint.slow{color:var(--warn)}.tfix .mine{color:var(--ink)}
+#tReplay .msg.now{outline:3px solid var(--co);outline-offset:1px}#tReplay .chat{position:relative}

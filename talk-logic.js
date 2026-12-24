@@ -99,6 +99,17 @@ function readOpen(v){if(!obj(v)||!num(v.at)||!obj(v.sc))return null;const {sc,ms
   const turn=x=>obj(x)&&word(x.said)&&time(x.react)&&(x.better==null||typeof x.better==='string');if(!Array.isArray(turns)||turns.length!==said||!turns.every(turn))return null;
   return{...v,rate:num(v.rate)?v.rate:0.95,target:num(v.target)?v.target:0,turns:turns.map(x=>({...x,fl:obj(x.fl)&&num(x.fl.ms)&&num(x.fl.words)&&Array.isArray(x.fl.pauses)?x.fl:null})),done:sc.goals.map((g,i)=>!!list(v.done)[i]),touched:list(v.touched),retry:turn(v.retry)?v.retry:word(v.draft)?{said:v.draft}:null}}
 
-const L={readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
+/* ---------- listening again ---------- */
+/* The part of a recording to play, in ms from its start (at): from just before the first sound to just after the last one.
+   Words are recognised up to 1.5 s late, so speech too quiet to count as a sound is not cut either. to 0 = until the end. */
+function clipRange(at,sound,firstAt,lastAt){const s=Math.min(sound||Infinity,firstAt?firstAt-1500:Infinity);
+  return{from:s<Infinity?Math.max(0,Math.round(s-at-300)):0,to:lastAt?Math.max(0,Math.round(lastAt-at+500)):0}}
+/* A finished conversation as lines in the order they were said. */
+function talkLines(msgs,turns){const out=[];let i=0;for(const m of msgs){
+  if(m.role==='assistant'){if(word(m.content))out.push({text:m.content})}
+  else if(m.role==='user'&&turns[i]){const t=turns[i++],c=t.clip;out.push({me:true,text:t.said,react:t.react??null,better:t.better||'',clip:obj(c)&&word(c.id)&&num(c.from)&&num(c.to)?{id:c.id,from:c.from,to:c.to}:null})}}
+  return out}
+
+const L={clipRange,talkLines,readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
 if(typeof window!=='undefined')window.TalkLogic=L;else module.exports=L;
 }
