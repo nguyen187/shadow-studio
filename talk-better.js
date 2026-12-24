@@ -67,14 +67,14 @@ if(typeof window==='undefined')module.exports=B;else{
 const {$,esc,LS,compare,SR,isTalk}=window.Studio,X=window.Talk,{T,s1,say}=X,{grade,readFix}=window.TalkLogic;
 const book=()=>readFix(LS.get('studio:talkfix',[])),CLAUDE='cần Claude. Model nhỏ trên máy chưa đủ tin cậy cho việc này.';
 /* Calls f once when whatever runs now is stopped (another button, pane or tab). */
-const onLeave=f=>{const k=T.tok,i=setInterval(()=>{if(k!==T.tok){clearInterval(i);f()}},200)};
+const onLeave=f=>{const k=T.tok,i=setInterval(()=>{if(k!==T.tok){clearInterval(i);f()}},200);return()=>clearInterval(i)};
 
 /* ---------- Nói tự nhiên hơn: filled in after the summary is drawn ---------- */
 /* It belongs to the summary, not to T.tok: it goes on while the learner listens again or practises, and is dropped when a new summary replaces it. */
 async function natural(el,{msgs,turns,sc}){
   const head='<p class="tcap">Nói tự nhiên hơn</p>',q=naturalAsk(msgs,turns);if(!el||!q)return;
-  if(T.engine!=='claude'){el.innerHTML=`${head}<p class="hint">Phần này ${CLAUDE}</p>`;return}
   el.innerHTML=`${head}<p class="hint" role="status">Đang xem có câu nào nên nói khác đi…</p>`;
+  if(T.engine!=='claude'&&await X.engine()!=='claude'){if(el.isConnected)el.innerHTML=`${head}<p class="hint">Phần này ${CLAUDE}</p>`;return}
   let list;try{const raw=await X.ask(q.messages,{temperature:0,careful:true,format:q.format});if(!el.isConnected)return;
     if(T.engine!=='claude'){el.innerHTML=`${head}<p class="hint">Phần này ${CLAUDE}</p>`;return}
     if(!Array.isArray((parse(raw)||{}).turns))throw new Error('câu trả lời không đọc được');list=pickNatural(raw,q.cand.map(t=>t.said),compare)}
@@ -85,15 +85,15 @@ async function natural(el,{msgs,turns,sc}){
     if(b.dataset.bt==='try')tryOnce(b,x.better);
     else{X.keep({better:x.better,said:t.said,why:x.note,vi:x.vi,type:NATURAL},sc);b.textContent='✓ Đã lưu vào Sổ câu sai';b.disabled=true}}}
 /* One spoken try with a score. */
-let trying=null;
+let trying=null,unwatch=()=>{};
 function tryOnce(b,phrase){
   if(T.state==='wait')return;if(trying===b){if(T.hear)T.hear.finish();return}
-  X.unlock();X.stop();if(trying)rest(trying);
+  X.unlock();X.stop();if(trying){trying.closest('li').querySelector('.ptry').textContent='';rest(trying)}
   const out=b.closest('li').querySelector('.ptry'),end=h=>{T.state='';rest(b);out.innerHTML=h};
-  trying=b;T.state='listen';b.classList.add('rec');b.textContent='■ Nói xong';out.textContent='Nói đi…';onLeave(()=>{if(trying===b){rest(b);out.textContent=''}});
+  trying=b;T.state='listen';b.classList.add('rec');b.textContent='■ Nói xong';out.textContent='Nói đi…';unwatch=onLeave(()=>{if(trying===b){rest(b);out.textContent=''}});
   X.hear(0,{live(x,ms,loud){out.textContent=x||(loud?'Đang nghe…':'Nói đi…');if(!x&&!loud&&ms>10000&&T.hear)T.hear.finish()},closing(){T.state='wait'},
     done(x){if(!x)return end('Chưa nghe ra chữ nào.');const r=compare(phrase,x);end(`<b class="${r.score>=90?'ok':''}">${r.score}</b> <span lang="en">${r.html}</span>`)},fail:m=>end(esc(m))})}
-function rest(b){b.classList.remove('rec');b.textContent='🎙 Nói thử';if(trying===b)trying=null}
+function rest(b){unwatch();b.classList.remove('rec');b.textContent='🎙 Nói thử';if(trying===b)trying=null}
 X.spaces.push(()=>{if(!trying||$('tDone').hidden)return false;trying.click();return true});
 
 /* ---------- Sổ câu sai: kinds of mistakes ---------- */
@@ -113,10 +113,10 @@ const head=()=>`<h2>Luyện lỗi: ${esc(NAMES.get(R.type))}</h2>`,TOBOOK='<butt
 async function start(type){
   X.unlock();X.stop();const r=R={type,i:0,log:[]},k=T.tok,gone=()=>k!==T.tok||R!==r,el=$('tBook'),mine=book().filter(x=>known(x)===type);
   const sorry=m=>{el.innerHTML=`${head()}<p>${m}</p><div class="row"><button class="btn hot" data-bt="drill" data-ty="${type}">Thử lại</button>${TOBOOK}</div>`;X.show('tBook')};
-  if(T.engine!=='claude')return sorry('Bài này '+CLAUDE);
   el.innerHTML=`${head()}<div class="tst" id="btSt" role="status">Đang soạn ${ITEMS} câu theo lỗi của bạn…</div><div class="row"><button class="btn" data-b="book">Dừng</button></div>`;X.show('tBook');
   const t0=performance.now(),clock=setInterval(()=>{const e=$('btSt');if(gone()||r.items||!e)clearInterval(clock);else e.textContent=`Đang soạn ${ITEMS} câu theo lỗi của bạn… ${Math.round((performance.now()-t0)/1000)}s`},1000),used=USED.get(type)||[],q=drillAsk(type,mine,used);let d=null,why='câu soạn ra chưa dùng được';
   if(SR)X.mic();   // ask for the microphone now, not in the middle of the first sentence
+  if(T.engine!=='claude'){const e=await X.engine();if(gone())return;if(e!=='claude'){clearInterval(clock);return sorry('Bài này '+CLAUDE)}}
   for(let i=0;i<2&&!d;i++)try{const raw=await X.ask(q.messages,{temperature:0.7,careful:true,format:q.format});if(gone())return;if(T.engine!=='claude'){clearInterval(clock);return sorry('Bài này '+CLAUDE)}d=pickDrill(raw,[...mine,...used.map(better=>({better}))],compare)}catch(e){if(gone())return;why=e.message;break}
   clearInterval(clock);if(!d)return sorry(`Chưa soạn được bài (${esc(why)}).`);
   USED.set(type,[...used,...d.items.map(x=>x.en[0])].slice(-18));Object.assign(r,d);card()}
@@ -138,7 +138,7 @@ function press(){if(T.state==='wait')return;if(T.state==='listen'){if(T.hear)T.h
 /* said '' = asked for the answer. */
 function result(said,react){
   const r=R,x=r.items[r.i],g=said?gradeAny(grade,compare,x,said):{ok:false,en:x.en[0]},a={item:x,said,ok:g.ok,en:g.en},more=x.en.filter(e=>e!==g.en);r.over=true;r.log.push(a);
-  $('btRes').innerHTML=(said?`<div class="res" lang="en">${g.r.html}</div>`:'')+`<p class="tans"><b lang="en">${esc(g.en)}</b> ${say(g.en)}</p>${more.length?`<p class="hint" style="margin:0">Cũng đúng: ${more.map(e=>`<span lang="en">${esc(e)}</span>`).join(' · ')}</p>`:''}<p class="hint" style="margin:0">${esc(r.rule)}</p>${said&&!g.ok?'<button class="btn sm" data-bt="right">Tôi đã nói đúng, máy nghe nhầm</button>':''}`;
+  $('btRes').innerHTML=(said?`<div class="res" lang="en">${g.r.html}</div>`:'')+`<p class="tans"><b lang="en">${esc(g.en)}</b> ${say(g.en)}</p>${more.length?`<p class="hint" style="margin:0">Cũng đúng: ${more.map(e=>`<span lang="en">${esc(e)}</span>`).join(' · ')}</p>`:''}<p class="hint" style="margin:0">${esc(r.rule)}</p>${said&&!g.ok?'<button class="btn sm" data-bt="right">Máy nghe nhầm, tôi nói đúng</button>':''}`;
   $('btBar').hidden=true;$('btTxt').blur();$('btForm').hidden=true;$('tBook').querySelector('[data-bt=skip]').hidden=true;
   mic(g.ok?(g.r.score<100||g.r.extra?'✓ Đúng điểm này. Xem lại chữ được tô màu':'✓ Đúng')+(react!=null?`, mở miệng sau ${s1(react)}`:'')+'.':(said?'Chưa đúng. ':'')+'Nghe rồi nói theo.',r.i+1<r.items.length?'Câu tiếp':'Xem kết quả','hot');
   if(document.activeElement===document.body)$('btMic').focus({preventScroll:true});

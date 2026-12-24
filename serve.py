@@ -9,8 +9,17 @@ SHADOW_TALK_MODEL=name:tag picks the Ollama model; SHADOW_OLLAMA_URL is where Ol
 GET  /api/talk  {engine, model, error?, claude?}; claude says why it isn't used: login, limit, missing, off, timeout, …
 POST /api/talk  {messages, format?, temperature?, careful?, stream?} -> {engine, text} or {error}
      With "stream": true (and no format) the answer is one JSON object per line: {"delta"} …, then {"done", "engine",
-     "text"} or {"error"}."""
-import http.client, http.server, json, os, re, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+     "text"} or {"error"}.
+
+/api/backup keeps a copy of what the page saved in the browser (Safari deletes that after 7 days without a visit), in
+~/Library/Application Support/Shadow Studio/backup, or in SHADOW_BACKUP_DIR. Each browser has its own folder there.
+GET  /api/backup                 {browsers: [{id, label, at, sum, copies: [{name, at, sum}]}]}, newest first
+GET  /api/backup?id=…&copy=…     {id, label, at, sum, data}; copy is "current" or a name from the list
+POST /api/backup  (or PUT)       {id, rev, label, at, sum, data: {key: text}, keep?} -> {ok, rev, at} or {stale}; keep: this one stays
+                                 as an older copy. Or, for a page that is closing, only what changed since the version `base`:
+                                 {…, base, size, keys: {key: null | [start kept, end kept, text between]}}; 409 when base isn't the
+                                 stored version."""
+import contextlib, fcntl, http.client, http.server, json, os, re, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
 ROOT = os.path.dirname(os.path.realpath(__file__))
 OLLAMA = os.environ.get("SHADOW_OLLAMA_URL", "http://127.0.0.1:11434")
 PREFER = ("gemma3", "qwen3", "llama3")
@@ -438,6 +447,209 @@ def answer(ask, messages, gone=lambda: False, out=None):
     return "ollama", valid(lambda t: ask_ollama(model, messages, schema, t, level, gone, out))
 
 
+# ---------- backup of the page's saved progress ----------
+MAX_BACKUP = 16_000_000     # bytes; a full localStorage (5 million characters) of Vietnamese text still fits
+DAYS, KEEPS = 14, 10        # older copies per browser: the last one of each day, and those from before a loss or a restore
+KEY = re.compile(r"studio2?:[\w:.-]{1,150}", re.A)
+ID = re.compile(r"[a-z0-9]{8,32}")
+COPY = re.compile(r"([0-9]{13})-(day|keep)\.json")
+
+
+class Refused(Exception):
+    def __init__(self, why, code=400):
+        super().__init__(why)
+        self.code = code
+
+
+def units(text):
+    """The length JavaScript gives."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def splice(old, change):
+    """change: [characters kept at the start, characters kept at the end, the new text between them]"""
+    start, end, text = change
+    old = old.encode("utf-16-le", "surrogatepass")
+    if type(start) is not int or type(end) is not int or min(start, end) < 0 or (start + end) * 2 > len(old):
+        raise Refused("changed", 409)
+    return (old[:start * 2] + text.encode("utf-16-le", "surrogatepass") + old[len(old) - end * 2:]).decode("utf-16-le", "surrogatepass")
+
+
+class Backups:
+    """One folder per browser: current.json, and older copies named after the time they were written. A copy is made
+    before current.json is replaced, and replacing is one rename, so whenever this stops there is a whole file."""
+    lock = threading.Lock()
+
+    def __init__(self, folder):
+        self.folder = os.path.realpath(os.path.expanduser(folder))
+        if os.path.commonpath([self.folder, ROOT]) == ROOT:
+            raise Refused("the backup folder must be outside the app", 500)
+
+    @contextlib.contextmanager
+    def alone(self):
+        """Also between two servers."""
+        os.makedirs(self.folder, 0o700, exist_ok=True)
+        os.chmod(self.folder, 0o700)
+        with Backups.lock, open(os.open(os.path.join(self.folder, ".lock"), os.O_RDWR | os.O_CREAT, 0o600), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            yield
+
+    def home(self, id):
+        if not isinstance(id, str) or not ID.fullmatch(id):
+            raise Refused("bad id")
+        return os.path.join(self.folder, id)
+
+    @staticmethod
+    def head(path):
+        """What the first line says: everything but the data. None when the file is damaged."""
+        try:
+            with open(path, encoding="utf-8") as f:
+                m = json.loads(f.readline(20_000).rstrip().rstrip(",") + "}")
+            return m if isinstance(m["at"], int) and isinstance(m["sum"], dict) else None
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    @staticmethod
+    def load(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                m = json.load(f)
+            return m if isinstance(m["data"], dict) and isinstance(m["at"], int) else None
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            return None
+
+    @staticmethod
+    def copies(home):
+        """[(name, time, day or keep)], newest first"""
+        try:
+            found = [(n, COPY.fullmatch(n)) for n in os.listdir(home)]
+        except OSError:
+            return []
+        return sorted(((n[:-5], int(m[1]), m[2]) for n, m in found if m), key=lambda c: -c[1])
+
+    def list(self):
+        out = []
+        for id in os.listdir(self.folder) if os.path.isdir(self.folder) else ():
+            if not ID.fullmatch(id):
+                continue
+            home = os.path.join(self.folder, id)
+            old = [{"name": n, "at": m["at"], "sum": m["sum"]} for n, _, _ in self.copies(home) if (m := self.head(os.path.join(home, n + ".json")))]
+            m = self.head(os.path.join(home, "current.json"))
+            if m:
+                old = [c for c in old if c["at"] != m["at"]]
+            if m or old:
+                first = m or old[0]
+                out.append({"id": id, "label": m["label"] if m else "", "at": first["at"], "sum": first["sum"], "name": "current" if m else old[0]["name"], "copies": old})
+        return sorted(out, key=lambda b: -b["at"])
+
+    def get(self, id, copy):
+        if copy != "current" and not COPY.fullmatch(copy + ".json"):
+            raise Refused("bad copy")
+        m = self.load(os.path.join(self.home(id), copy + ".json"))
+        if not m:
+            raise Refused("not found", 404)
+        return m
+
+    def put(self, ask):
+        """ask comes from the page: nothing in it is trusted."""
+        home, text = self.home(ask.get("id")), lambda k, n: str(ask.get(k) or "")[:n]
+        rev, at, sums = ask.get("rev"), ask.get("at"), ask.get("sum")
+        if not isinstance(rev, str) or not ID.fullmatch(rev) or type(at) is not int:
+            raise Refused("bad request")
+        sums = {k: v for k, v in (sums if isinstance(sums, dict) else {}).items() if re.fullmatch(r"[a-z]{1,12}", k) and type(v) is int and 0 <= v < 10**9}
+        sums = dict(list(sums.items())[:20])
+        part = "base" in ask
+        given = ask.get("keys" if part else "data")
+        if not isinstance(given, dict) or not given or len(given) > 5000 or not all(KEY.fullmatch(k) for k in given) or not all(
+                v is None or isinstance(v, list) and len(v) == 3 and isinstance(v[2], str) if part else isinstance(v, str) for v in given.values()):
+            raise Refused("bad request")
+        until = time.monotonic() + 1
+        while True:
+            with self.alone():
+                now = os.path.join(home, "current.json")
+                old = self.load(now)
+                if not part or old and old["rev"] == ask["base"]:
+                    return self.replace(home, now, old, given if not part else self.changed(old["data"], given, ask.get("size")), rev, at, text("label", 40), sums, ask.get("keep") is True)
+            if time.monotonic() > until:   # the version it builds on may be arriving just now, on another connection
+                raise Refused("changed", 409)
+            time.sleep(0.05)
+
+    @staticmethod
+    def changed(data, keys, size):
+        data = dict(data)
+        for k, v in keys.items():
+            if v is None:
+                data.pop(k, None)
+            else:
+                data[k] = splice(data.get(k, ""), v)
+        if not data or sum(map(units, data.values())) != size:
+            raise Refused("changed", 409)
+        return data
+
+    def replace(self, home, now, old, data, rev, at, label, sums, keep):
+        if old and 0 < old.get("client", 0) - at < 60_000:   # from another tab of the same browser, overtaken on the way
+            return {"ok": False, "stale": True}
+        if old and old["data"] == data:
+            meta = old
+        else:
+            os.makedirs(home, 0o700, exist_ok=True)
+            for n in os.listdir(home):
+                if n.startswith(".new-"):   # left by a crash
+                    os.unlink(os.path.join(home, n))
+            stamp = max(int(time.time() * 1000), old["at"] + 1 if old else 0)
+            size = lambda f: sum(units(v) for k, v in data.items() if k.startswith(f))
+            meta = {"app": "shadow-studio", "v": 1, "id": os.path.basename(home), "label": label, "at": stamp, "client": at, "rev": rev, "sum": sums, "size": size("studio"), "talk": size("studio:talk")}
+            fd, new = tempfile.mkstemp(prefix=".new-", dir=home)   # mode 600
+            try:
+                with open(fd, "w", encoding="utf-8") as f:
+                    f.write(json.dumps(meta)[:-1] + ',\n"data":' + json.dumps(data) + "}\n")
+                    f.flush()
+                    os.fsync(f.fileno())
+                if old:
+                    if any(len(v) > 200 and len(data.get(k, "")) < len(v) / 2 for k, v in old["data"].items()):
+                        self.copy(home, now, old["at"], "keep")
+                    elif time.localtime(old["at"] / 1000)[:3] != time.localtime()[:3]:
+                        self.copy(home, now, old["at"], "day")
+                elif os.path.exists(now):   # damaged: put aside, not deleted
+                    os.replace(now, os.path.join(home, f"{stamp}-damaged"))
+                os.replace(new, now)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    os.unlink(new)
+                raise
+            self.sync(home)
+        if keep:
+            self.copy(home, now, meta["at"], "keep")
+            self.sync(home)
+        return {"ok": True, "rev": meta["rev"], "at": meta["at"]}
+
+    def copy(self, home, now, at, kind):
+        path = os.path.join(home, f"{at:013d}-{kind}.json")
+        if os.path.exists(path):
+            return
+        os.link(now, path)
+        have = [(c, m) for c in self.copies(home) if (m := self.head(os.path.join(home, c[0] + ".json")))]
+        best = {max(have, key=lambda c: c[1].get(what, 0))[0][0] for what in ("size", "talk")}   # the fullest ones are never deleted
+        for k, most in (("day", DAYS), ("keep", KEEPS)):
+            for name, _, _ in [c for c, _ in have if c[2] == k][most:]:
+                if name not in best:
+                    os.unlink(os.path.join(home, name + ".json"))
+
+    @staticmethod
+    def sync(folder):
+        fd = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def backup_folder(port):
+    """Another port is another page to the browser, with its own saved values: a test server must not mix into the real backup."""
+    base = "~/Library/Application Support/Shadow Studio" if sys.platform == "darwin" else "~/.shadow-studio"
+    return os.environ.get("SHADOW_BACKUP_DIR") or f"{base}/backup" + ("" if port == 8940 else f"-{port}")
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
     timeout = 30   # for a browser that connects and then sends nothing
@@ -464,6 +676,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.end_headers()
         self.wfile.write(body)
 
@@ -492,7 +706,47 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return self.headers.get("Host") in hosts and (origin is None or origin in {"http://" + h for h in hosts})
 
+    def backup(self, work):
+        """work(Backups) -> what to reply. Also refuses what other sites embed: a request for a script or picture has no Origin."""
+        if not self.ours() or self.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none"):
+            return self.reply(403, {"error": "forbidden"})
+        try:
+            result = work(Backups(backup_folder(self.server.server_address[1])))
+        except Refused as e:
+            return self.reply(e.code, {"error": str(e)})
+        except OSError as e:
+            return self.reply(507, {"error": e.strerror or "disk"})
+        self.reply(200, result)
+
+    def get_backup(self, store):
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        return store.get(q["id"][0], q.get("copy", ["current"])[0]) if "id" in q else {"browsers": store.list()}
+
+    def put_backup(self, store):
+        size = self.headers.get("Content-Length") or ""
+        if self.headers.get_content_type() != "application/json":
+            raise Refused("forbidden", 403)
+        if not re.fullmatch(r"[0-9]{1,12}", size) or not int(size):
+            raise Refused("bad request")
+        if int(size) > MAX_BACKUP:
+            raise Refused("too big", 413)
+        body = self.rfile.read(int(size))
+        try:
+            ask = json.loads(body) if len(body) == int(size) else None
+        except (ValueError, RecursionError):
+            ask = None
+        if not isinstance(ask, dict):
+            raise Refused("bad request")
+        return store.put(ask)
+
+    def do_PUT(self):
+        if self.path != "/api/backup":
+            return self.reply(404, {"error": "not found"})
+        self.backup(self.put_backup)
+
     def do_GET(self):
+        if urllib.parse.urlsplit(self.path).path == "/api/backup":
+            return self.backup(self.get_backup)
         if self.path != "/api/talk":
             return super().do_GET()
         if not self.ours():
@@ -504,6 +758,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.reply(200, {"engine": "ollama", "model": model, "error": why, "claude": claude_state["why"]})
 
     def do_POST(self):
+        if self.path == "/api/backup":
+            return self.do_PUT()
         if self.path != "/api/talk":
             return self.reply(404, {"error": "not found"})
         size = self.headers.get("Content-Length") or ""

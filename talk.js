@@ -17,6 +17,8 @@ const T=X.T={sc:null,msgs:[],turns:[],done:[],touched:[],tok:0,run:0,state:'',ov
 const tPost=(messages,extra,signal)=>fetch('/api/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,...extra}),signal});
 async function tBad(r){throw new Error((await r.json().catch(()=>({}))).error||'server '+r.status)}
 const tAsk=X.ask=async(messages,extra)=>{const r=await tPost(messages,extra);if(!r.ok)await tBad(r);const j=await r.json();if(j.error)throw new Error(j.error);T.engine=j.engine;return j.text};
+/* Who answers now. After one failure Claude may be back, which T.engine only learns from the next answer: ask before saying that something needs Claude. */
+X.engine=async()=>{try{const j=await(await fetch('/api/talk')).json();if(j.engine)T.engine=j.engine}catch(e){}return T.engine};
 /* Streams a reply: add(piece) for every piece. A server without streaming answers in one piece. */
 async function tStream(messages,add,signal){
   const r=await tPost(messages,{stream:true},signal);if(!r.ok)await tBad(r);
@@ -38,7 +40,7 @@ async function tCheck(){
     :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.'}
 
 /* ---------- screens ---------- */
-const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat'];
+const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat','tPattern'];
 const tShow=X.show=id=>{for(const p of PANES)if($(p))$(p).hidden=p!==id;const f=$(id).querySelector('h2,[data-focus]');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}
   if($('talk').getBoundingClientRect().top<0)$('talk').scrollIntoView({block:'start'})};
 /* Leaving in the middle: a sentence that has no answer yet goes back into the box, with its reaction time (T.retry). */
@@ -69,7 +71,7 @@ const say=X.say=(t,l='Nghe')=>`<button class="btn say" data-say="${esc(t)}" aria
 /* One spoken attempt at a warm-up phrase. */
 function tTry(b,phrase){
   if(T.state==='wait')return;const mine=b.classList.contains('rec');if(mine){if(T.hear)T.hear.finish();return}
-  tUnlock();tStop();$('tPrep').querySelectorAll('[data-try].rec').forEach(x=>{x.classList.remove('rec');x.textContent='🎙'});
+  tUnlock();tStop();$('tPrep').querySelectorAll('[data-try].rec').forEach(x=>{x.classList.remove('rec');x.textContent='🎙';x.closest('li').querySelector('.ptry').textContent=''});
   const out=b.closest('li').querySelector('.ptry'),end=h=>{T.state='';b.classList.remove('rec');b.textContent='🎙';out.innerHTML=h};
   T.state='listen';b.classList.add('rec');b.textContent='■';out.textContent='Nói đi…';
   tHear(0,{live(x,ms,loud){out.textContent=x||(loud?'Đang nghe…':'Nói đi…');if(!x&&!loud&&ms>10000&&T.hear)T.hear.finish()},closing(){T.state='wait'},

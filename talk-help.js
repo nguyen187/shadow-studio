@@ -476,7 +476,7 @@ let mine=null;   // T.hush of what this file is saying
 function noSound(){
   if(T.hear||T.state==='listen'||rec.on)return'Micro đang nghe, tiếng loa sẽ bị tính là lời bạn. Nói xong rồi nghe.';
   if(T.state==='wait')return'Máy sắp nói. Nghe lại sau lượt này.';
-  if(T.state&&T.state!=='idle')return'Máy đang nói. Nghe lại sau lượt này.';
+  if(T.state&&!/^(idle|next|type)$/.test(T.state))return'Máy đang nói. Nghe lại sau lượt này.';
   const p=$('tReplay').querySelector('[data-r=play]');if(!$('tReplay').hidden&&p&&!p.classList.contains('hot'))return'Đang phát cả cuộc. Bấm Dừng rồi nghe.';
   if(T.hush&&T.hush!==mine&&['tRun','tPrep','tDone','tBook','tWords','tReplay'].every(id=>$(id).hidden))return'Đang phát tiếng khác. Nghe lại sau.';return''}
 function sayIt(text,rate){const no=noSound();if(no){toast(no);return}X.speak(text,rate);mine=T.hush}

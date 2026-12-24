@@ -9,12 +9,12 @@ const words=n=>n<20?ONES[n]:n<100?TENS[Math.floor(n/10)]+(n%10?' '+ONES[n%10]:''
 /* One spelling for everything that sounds the same or that speech recognition and typing write in several ways. */
 const SAME={im:'i am',ive:'i have',ill:'i will',id:'i would',its:'it is',itll:'it will',thats:'that is',whats:'what is',theres:'there is',heres:'here is',lets:'let us',dont:'do not',doesnt:'does not',didnt:'did not',cant:'can not',cannot:'can not',wont:'will not',isnt:'is not',hasnt:'has not',youve:'you have',
   gonna:'going to',wanna:'want to',gotta:'got to',kinda:'kind of',lemme:'let me',cuz:'because',cause:'because',okay:'ok',alright:'all right',thanks:'thank you',neighbour:'neighbor',recognise:'recognize',
-  two:'to',too:'to',four:'for',hear:'here',their:'there',buy:'by',bye:'by',meat:'meet',um:'',uh:'',umm:'',uhm:'',er:'',erm:'',ah:'',hm:'',hmm:'',mm:''};
+  two:'to',too:'to',four:'for',hear:'here',their:'there',buy:'by',bye:'by',meat:'meet',um:'',uh:'',umm:'',uhm:'',er:'',erm:'',ah:'',hm:'',hmm:'',mm:'',read:'red',dyed:'died'};
 const norm=t=>String(t).slice(0,600).toLowerCase().replace(/[’‘`´]/g,"'").replace(/…/g,' qqq ')
   .replace(/\b([ap])\.\s?m\b\.?/g,'$1m').replace(/\bp\.\s?r\b\.?/g,'pr').replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/\$\s?(\d+(?:\.\d\d)?)/g,'$1 dollars')
   .replace(/\b(\d{1,2}):00\b/g,'$1 oclock').replace(/\b(\d{1,2})[:.](\d\d)\b/g,'$1 $2').replace(/\d+/g,m=>' '+words(+m)+' ').replace(/\bo'\s?clock\b/g,'oclock')
   .replace(/\bcan't\b/g,'can not').replace(/\bwon't\b/g,'will not').replace(/n't\b/g,' not').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/'d\b/g,' would').replace(/\blet's\b/g,'let us')
-  .replace(/\b(it|that|what|there|here|he|she|who|where|how|when|dinner)'s\b/g,'$1 is').replace(/'/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>Object.hasOwn(SAME,w)?SAME[w]:w).join(' ').replace(/\s+/g,' ')
+  .replace(/\b(it|that|what|there|here|he|she|who|where|how|when|dinner|light)'s\b/g,'$1 is').replace(/'/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').map(w=>Object.hasOwn(SAME,w)?SAME[w]:w).join(' ').replace(/\s+/g,' ')
   .replace(/\b(hundred|thousand) and\b/g,'$1').replace(/\b(linked|any|suit|near|some|pipe|air) (in|time|case|by|one|line|conditioner)\b/g,(m,a,b)=>/^(linkedin|anytime|suitcase|nearby|someone|pipeline|airconditioner)$/.test(a+b)?a+b:m).replace(/\bis been\b/g,'has been').replace(/^were (?=\w+ing\b)/,'we are ').replace(/\ba little( bit)?\b/g,'a bit').trim();
 
 /* ---------- grading ---------- */
@@ -43,11 +43,18 @@ const ALSO={
   'The problem was that…':['The problem was…'],'What I learned was…':['What I learned is…'],"What's the salary for this role?":["What's the salary for this position?"],
   'Can I have a few days to decide?':['Can I have a few days to think?','Can I have a few days to think about it?'],"Thank you, I'm really happy.":["Thank you, I'm very happy."],
   'What do you do for fun?':['What do you do in your free time?'],'Do you want to grab lunch?':['Do you want to get lunch?','Do you want to have lunch?'],
-  'Are you free on Saturday?':['Are you free Saturday?'],"How about seven o'clock?":['How about seven?','How about 7 p.m.?'],
+  'Are you free on Saturday?':['Are you free Saturday?','Are you free this Saturday?'],"How about seven o'clock?":['How about seven?','How about 7 p.m.?'],
   'What do you do?':['What do you do for work?','What do you do for a living?'],'That sounds interesting.':['Sounds interesting.'],
   "I'm so sorry I'm late.":["I'm sorry I'm late.","I'm really sorry I'm late.","Sorry I'm late."],'I got stuck in traffic.':['I was stuck in traffic.'],"Dinner's on me.":['Dinners on me.'],
   'Thanks for having me.':['Thanks for inviting me.'],'You have a lovely home.':['You have a beautiful home.','You have a lovely house.'],'This is delicious!':["It's delicious!"],
-  'Can I help with the dishes?':['Can I help you with the dishes?']};
+  'Can I help with the dishes?':['Can I help you with the dishes?'],
+  'Could I get a glass of…?':['Could I have a glass of…?'],'Does it have any… in it?':['Does it have any…?','Does this have any… in it?','Does this have any…?'],
+  'It started on Monday.':['It started Monday.'],"I'd like a refund, please.":["I'd like to get a refund."],"Here's my receipt.":['This is my receipt.'],
+  'Is there a fee?':['Is there any fee?','Is there a fee for that?'],'Is there a joining fee?':['Is there a sign-up fee?','Is there a join in fee?'],
+  'Can you leave it with a neighbor?':['Can you leave it with my neighbor?'],'Is breakfast included?':['Is the breakfast included?'],'How long will it take?':['How long does it take?'],
+  'You can drop me off here.':['You can drop me here.'],"The air conditioner isn't working.":["The air conditioning isn't working.","The AC isn't working.","The A.C. isn't working."],
+  "I'm staying for ten days.":["I'm staying ten days."],'My phone died.':['My phone is dead.',"My phone's dead."],"Hi, I'm… Nice to meet you.":['Hi, my name is… Nice to meet you.'],"Nice to meet you, I'm…":['Nice to meet you, my name is…'],
+  'Lan can cover for me.':['Land can cover for me.','Lynn can cover for me.','Lane can cover for me.','Lam can cover for me.']};   // how recognition may write the name
 const LEAD='(?:(?:well|so|ok|yes|yeah|oh|hi|hello|hey|and|but|now|actually|sorry|please|excuse me|thank you|let me (?:think|see)|i think) )*',TAIL='(?: (?:please|thank you|ok|sir|maam))*';
 /* The phrase as a pattern over norm(). Word borders are free inside it ("carry on", "linked in"); a slot takes any words, or none.
    Can/could/may I (we) all ask for the same thing, and so do can/could/would/will you, so a phrase with "can" or "could" takes
@@ -147,8 +154,8 @@ function view({en='',info='',btns=[],form=true}){
    ${en?`<p class="tans bq-en" lang="en">${en}</p>`:''}${info?`<div class="bq-in">${info}</div>`:''}<div class="tbar" id="bqBar" aria-hidden="true" hidden><i></i></div><div class="tst" id="bqSt"${en?' role="status"':''}></div>
    <div class="row">${btns.map(btn).join('')}${form?`<form class="tin" id="bqForm"><input id="bqTxt" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${en?'Gõ lại câu này…':typing?'Gõ câu tiếng Anh…':'Hoặc gõ câu tiếng Anh…'}" aria-label="Gõ câu tiếng Anh"><button class="btn" type="submit">${en?'Tiếp':'Chấm'}</button></form>`:''}${typing?btn(['🎙 Dùng micro','mic']):''}${btn(['Dừng','end'])}</div>`;
   r.note='';if(el.hidden)X.show('tBurst');
-  if(form){const i=$('bqTxt'),hold=()=>{if(T.state==='listen'){X.stop();T.state='type';$('bqBar').hidden=true;st('Gõ xong bấm Enter.')}};i.onfocus=hold;i.oninput=()=>{if(i.value.trim())hold()};
-    $('bqForm').onsubmit=e=>{e.preventDefault();const t=i.value.trim();if(en){X.stop();next()}else if(t&&/^(listen|type)$/.test(T.state)){X.stop();answer(t,null)}}}
+  if(form){const i=$('bqTxt'),hold=()=>{if(T.state==='listen'){X.stop();T.state='type';$('bqBar').hidden=true;st('Gõ xong bấm Enter, hoặc bấm Nói.');const b=el.querySelector('[data-u=press]');if(b){b.innerHTML='● Nói <kbd>Space</kbd>';b.className='btn pri'}}};i.onfocus=hold;i.oninput=()=>{if(i.value.trim())hold()};
+    $('bqForm').onsubmit=e=>{e.preventDefault();const t=i.value.trim();if(en){X.stop();next()}else if(t&&/^(listen|type)$/.test(T.state)){X.stop();answer(t,null,null,true)}}}
   (typing&&form?$('bqTxt'):el.querySelector('.bq-vi')).focus({preventScroll:true})}
 function next(first){
   X.stop();const r=R;if(!r.queue.length)return finish();r.c=r.queue.shift();if(first)X.show('tBurst');
@@ -168,25 +175,25 @@ async function follow(tries,lead=''){
       if(!x&&c.learn&&++R.quiet>=2)return rest();st(ok?'✓ Đúng rồi.':x?`Máy nghe: “${x}”. Lát nữa thử lại.`:'Chưa nghe ra chữ nào.');later(900)}})}
 
 /* The Vietnamese prompt with the microphone open. again: the sound was heard but no words came, so it listens once more. */
-function prompt(again){
+function prompt(again,note='Chưa nghe ra chữ nào. Nói lại nhé.'){
   const r=R,c=r.c;c.target=Math.round((readTime(c.p.vi)+r.think)*10)/10;
   if(!again)view({btns:[...(typing?[]:[['■ Nói xong <kbd>Space</kbd>','press','rec']]),['Không nhớ','skip']]});
   if(typing){T.state='type';st('Gõ câu này bằng tiếng Anh.');return}
-  const from=again?0:performance.now(),g=c.target,bar=$('bqBar');let sound=false;T.state='listen';st(again?'Chưa nghe ra chữ nào. Nói lại nhé.':'🎙 …');
+  const from=again?0:performance.now(),g=c.target,bar=$('bqBar');let sound=false;T.state='listen';st(again?note:'🎙 …');
   X.hear(from,{live(x,ms,loud,left){const w=ms/1000;sound=sound||loud;if(!X.ending(bar,left)){bar.hidden=again||!!x||loud;if(!bar.hidden){bar.firstElementChild.style.width=Math.min(100,w/g*100)+'%';bar.classList.toggle('late',w>g)}}
       if(x||loud||!again)st(x?'🎙 '+x:loud?'🎙 Đang nghe bạn nói…':`🎙 Nói đi! ${s1(w)} / ${s1(g)}`);if(!x&&w>g+(loud?14:6)&&T.hear)T.hear.finish()},
     closing(){T.state='wait';bar.hidden=true},fail:toType,
     done(said,react,fl){if(!said&&sound&&!again)return prompt(true);if(!said&&!sound&&++r.quiet>=2)return rest();if(said)r.quiet=0;answer(said,react,fl)}})}
 
-function answer(said,react,fl){
+function answer(said,react,fl,typed){
   const r=R,c=r.c,p=c.p,j=said?judge(p.en,said,phrases(all()).filter(q=>q.vi===p.vi&&q.en!==p.en).map(q=>q.en)):{ok:false};
-  c.said=said;c.react=react;c.stuck=!/…/.test(p.en)&&!!fl&&fl.pauses.length>0;   // a long pause inside a fixed phrase is not a reflex either
+  c.said=said;c.react=react;c.typed=!!typed;c.stuck=!/…/.test(p.en)&&!!fl&&fl.pauses.length>0;   // a long pause inside a fixed phrase is not a reflex either
   c.undo={item:saved().items[p.id]||null,think:r.think,queue:r.queue,log:r.log.get(p.id)};
   if(j.ok)right(j.same);else wrong()}
 const rightKind=c=>c.react!=null&&c.react>c.target||c.stuck?'slow':c.react==null?'untimed':'fast';
 /* Saves one answer at once, so leaving in the middle loses nothing. */
 function record(res){
-  const r=R,c=r.c,p=c.p,day=today(),old=r.log.get(p.id),was=saved().items[p.id]||{box:0,due:day},l=old?{...old}:{p,first:res,said:c.said,react:c.react,target:c.target,asked:0,missed:false};
+  const r=R,c=r.c,p=c.p,day=today(),old=r.log.get(p.id),was=saved().items[p.id]||{box:0,due:day},l=old?{...old}:{p,first:res,said:c.said,typed:c.typed,react:c.react,target:c.target,asked:0,missed:false};
   const item=after(was,res,l.missed,day);l.asked++;l.last=res;if(res==='wrong')l.missed=true;r.log.set(p.id,l);put(p.id,item);
   if(!old){if(res!=='wrong'&&c.react!=null)r.think=nextTarget(r.think,think(c.react,p.vi));else if(!c.said)r.think=nextTarget(r.think,Infinity)}   // only the first answer shows the reflex
   if(res==='wrong'?l.asked<3:res==='slow'&&!old)r.queue=back(r.queue,{p})}
@@ -198,7 +205,7 @@ async function right(same,mine){
   T.state='speak';const k=T.tok;await X.speak(aloud(c.p.en),X.level().rate);if(k===T.tok)later(700)}
 function wrong(){
   const c=R.c;record('wrong');
-  view({en:c.said?X.mark(c.p.en,c.said):esc(c.p.en),info:`<p class="hint">${c.said?`Chưa khớp câu mẫu. ${typing?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(c.said)}</span>`:'Chưa nói được câu này.'}</p>`,btns:[...(typing?[]:[['Tiếp <kbd>Space</kbd>','press','pri']]),...(c.said?[['Tôi nói đúng','mine']]:[])],form:typing});
+  view({en:c.said?X.mark(c.p.en,c.said):esc(c.p.en),info:`<p class="hint">${c.said?`Chưa khớp câu mẫu. ${c.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(c.said)}</span>`:'Chưa nói được câu này.'}</p>`,btns:[...(typing?[]:[['Tiếp <kbd>Space</kbd>','press','pri']]),...(c.said?[[c.typed?'Tính là đúng':'Máy nghe nhầm, tôi nói đúng','mine']]:[])],form:typing});
   follow(1)}
 /* Recognition was wrong: take the miss back and count the answer as right, with the time that was measured. */
 function mine(){const r=R,c=r.c,u=c.undo;if(!u||!c.said)return;X.stop();c.undo=null;r.think=u.think;r.queue=u.queue;if(u.log)r.log.set(c.p.id,u.log);else r.log.delete(c.p.id);put(c.p.id,u.item);right(true,true)}
@@ -211,13 +218,14 @@ function finish(){
   X.stop();const r=R,A=[...r.log.values()];r.live=false;if(!A.length)return leave();
   const ms=A.filter(a=>a.first!=='wrong'&&a.react!=null).map(a=>think(a.react,a.p.vi)),avg=ms.length?ms.reduce((a,b)=>a+b,0)/ms.length:null,n=k=>A.filter(a=>a.first===k).length,ok=A.length-n('wrong'),v=saved(),old=v.runs.findLast(x=>x.react!=null);
   v.runs=[...v.runs,{at:Date.now(),about:typeof r.about==='object'?r.about.id:r.about,react:avg==null?null:Math.round(avg*100)/100,n:A.length,ok,slow:n('slow')}].slice(-50);LS.set(KEY,v);
-  const todo=A.filter(a=>a.first==='wrong'||a.first==='slow').sort((a,b)=>(a.last==='wrong'?0:a.first==='wrong'?1:2)-(b.last==='wrong'?0:b.first==='wrong'?1:2)),why=a=>a.first==='wrong'?(a.last==='wrong'?'Vẫn chưa đúng':'Sai lần đầu, sau đó đúng')+(a.said?`. Máy nghe: <span lang="en">${esc(a.said)}</span>`:''):`Đúng nhưng chậm${a.react!=null?`: ${s1(a.react)} / ${s1(a.target)}`:''}`;
+  const todo=A.filter(a=>a.first==='wrong'||a.first==='slow').sort((a,b)=>(a.last==='wrong'?0:a.first==='wrong'?1:2)-(b.last==='wrong'?0:b.first==='wrong'?1:2)),why=a=>a.first==='wrong'?(a.last==='wrong'?'Vẫn chưa đúng':'Sai lần đầu, sau đó đúng')+(a.said?`. ${a.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(a.said)}</span>`:''):`Đúng nhưng chậm${a.react!=null?`: ${s1(a.react)} / ${s1(a.target)}`:''}`;
   const more=dueIn(r.about)+r.pool.filter(p=>!Object.hasOwn(v.items,p.id)).length;
   pane(`<div class="tsum"><div><b>${ok}/${A.length}</b>câu đúng ngay lần đầu</div><div><b>${n('slow')}</b>câu đúng nhưng chậm</div><div><b>${avg!=null?s1(avg):'–'}</b>nghĩ trung bình, đã trừ lúc đọc${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div></div>${X.chart(v.runs,'Thời gian nghĩ, đã trừ lúc đọc')}
    ${todo.length?`<p class="tcap">Câu cần luyện thêm</p><ul class="tph">${todo.map(a=>`<li>${say(aloud(a.p.en))}<span><b lang="en">${esc(a.p.en)}</b><br><span class="hint">${esc(a.p.vi)}<br>${why(a)}</span></span></li>`).join('')}</ul>`:'<p>Lượt này không có câu nào sai hay chậm.</p>'}
    <p class="hint">${more?`Còn ${more} câu đến hạn hoặc chưa học.`:'Hôm nay đã xong phần này.'} Câu nhanh và đúng sẽ quay lại sau 1, 3, 7, 16 ngày…, câu chậm quay lại sớm hơn.</p>`,[[more?'Làm lượt nữa':'Luyện thêm','go','hot'],['Quay lại','back']]);X.show('tBurst')}
 
-function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush();else if(T.state==='next')next()}
+function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush();else if(T.state==='next')next()
+  else if(T.state==='type'&&!typing){X.unlock();const b=el.querySelector('[data-u=press]');b.innerHTML='■ Nói xong <kbd>Space</kbd>';b.className='btn rec';prompt(true,'🎙 Nói đi!')}}   // went to the text box and came back: not timed
 X.tools.push({id:'burst',label:'🔥 Bật câu',title:'Thấy câu tiếng Việt, nói ngay tiếng Anh',open:()=>X.burst(X.cat()),count:()=>dueIn(X.cat())});
 X.spaces.push(()=>{if(el.hidden||!R||!R.live)return false;press();return true});
 el.addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b||e.detail>1||!R)return;const a=b.dataset.u;

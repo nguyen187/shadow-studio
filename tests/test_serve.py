@@ -1,5 +1,5 @@
 """python3 -m unittest tests/test_serve.py: a stub `claude` and a fake Ollama; no network and no login needed."""
-import http.client, http.server, json, os, shutil, signal, socket, subprocess, sys, tempfile, textwrap, threading, time, unittest
+import http.client, http.server, json, os, shutil, signal, socket, subprocess, sys, tempfile, textwrap, threading, time, unittest, urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.dont_write_bytecode = True
@@ -403,6 +403,187 @@ class Safety(Case):
             s.close()
         with self.assertRaises(OSError):
             socket.create_connection((mine, self.port), 1)
+
+
+class Backup(Case):
+    """In a temporary folder. PAGE is what a page sends."""
+    ME, OTHER = "a1b2c3d4e5", "ffffffff00"
+
+    def setUp(self):
+        super().setUp()
+        self.folder = os.path.join(self.dir, "saved")
+        self.start()
+
+    def start(self, patch=""): self.serve(patch, SHADOW_TALK_ENGINE="ollama", SHADOW_BACKUP_DIR=self.folder)
+
+    n = 0
+
+    def page(self, fix="x", id=ME, **more):
+        Backup.n += 1
+        return {"id": id, "rev": f"rev{Backup.n:08d}", "label": "Safari", "at": int(time.time() * 1000), "sum": {"fix": len(fix)}, "data": {"studio:talkfix": fix, "studio2:abc_-DEF": "{}"}, **more}
+
+    def send(self, body, method="PUT", **h):
+        r = self.open(method, "/api/backup", body, **h)
+        return r.status, json.load(r)
+
+    def ok(self, body):
+        code, j = self.send(body)
+        self.assertEqual((code, j["ok"]), (200, True))
+        return j
+
+    def browsers(self): return json.load(self.open("GET", "/api/backup"))["browsers"]
+
+    def fix(self, id=ME, copy="current"): return json.load(self.open("GET", f"/api/backup?id={id}&copy={copy}"))["data"]["studio:talkfix"]
+
+    def files(self, id=ME): return sorted(os.listdir(os.path.join(self.folder, id)))
+
+    def age(self, days):
+        """Makes the current version older."""
+        f = os.path.join(self.folder, self.ME, "current.json")
+        with open(f) as a:
+            head, rest = a.read().split("\n", 1)
+        m = json.loads(head.rstrip(",") + "}"); m["at"] -= days * 86_400_000; m["client"] -= days * 86_400_000
+        with open(f, "w") as a:
+            a.write(json.dumps(m)[:-1] + ",\n" + rest)
+
+    def test_round_trip_and_modes(self):
+        self.assertEqual(self.browsers(), [])
+        text = "Nghe 😀 “được”\n\ud83d"   # half an emoji can be in a saved value
+        j = self.ok(self.page(text)); self.ok(self.page("b", self.OTHER, label="Chrome"))
+        self.assertEqual(self.fix(), text); self.assertEqual(self.fix(self.OTHER), "b")
+        l = self.browsers()
+        self.assertEqual([(b["id"], b["label"], b["copies"]) for b in l], [(self.OTHER, "Chrome", []), (self.ME, "Safari", [])])
+        self.assertEqual((l[1]["at"], l[1]["sum"]), (j["at"], {"fix": len(text)}))
+        self.assertEqual(os.stat(self.folder).st_mode & 0o777, 0o700)
+        for d, _, names in os.walk(self.folder):
+            self.assertEqual(os.stat(d).st_mode & 0o777, 0o700)
+            for n in names: self.assertEqual(os.stat(os.path.join(d, n)).st_mode & 0o777, 0o600, n)
+        with open(os.path.join(self.folder, self.ME, "current.json")) as f: self.assertEqual(json.load(f)["app"], "shadow-studio")
+        self.stop_server(); self.start(); self.assertEqual(self.fix(), text)
+
+    def test_only_this_page(self):
+        self.ok(self.page()); mine = {"Origin": f"http://localhost:{self.port}", "Sec_Fetch_Site": "same-origin"}
+        for h in ({"Host": "evil.com"}, {"Host": f"evil.com:{self.port}"}, {"Origin": "http://evil.com"}, {"Origin": "null"}, {"Origin": "http://localhost:1"}, {"Sec_Fetch_Site": "cross-site"}, {"Sec_Fetch_Site": "same-site"}):
+            for path in ("/api/backup", f"/api/backup?id={self.ME}"):
+                r = self.open("GET", path, **h); self.assertEqual((r.status, r.read()), (403, b'{"error": "forbidden"}'), h)
+            for m in ("PUT", "POST"): self.assertEqual(self.send(self.page("evil"), m, **h)[0], 403, h)
+        for t in ("text/plain", "application/x-www-form-urlencoded"): self.assertEqual(self.send(self.page("evil"), "POST", Content_Type=t)[0], 403)
+        self.assertEqual(self.fix(), "x")
+        r = self.open("GET", "/api/backup", **mine); self.assertEqual(r.status, 200); self.assertIsNone(r.getheader("Access-Control-Allow-Origin"))
+        self.assertEqual(self.send(self.page("y"), "POST", **mine)[0], 200)
+        self.assertEqual(self.open("OPTIONS", "/api/backup", Origin="http://evil.com").status, 501)
+
+    def test_bad_requests_change_nothing(self):
+        self.ok(self.page()); good = self.page("new")
+        for b in (b"{", b"[]", b"5", b"", b"\xff", b"[" * 50_000, {}, {**good, "data": {}}, {**good, "data": []}, {**good, "data": {"studio:a": 5}}, {**good, "data": {"token": "x"}}, {**good, "data": {"studio:../x": "1"}},
+                  {**good, "rev": "../../x"}, {**good, "rev": None}, {**good, "at": "1"}, {**good, "at": True}, {**good, "base": "x", "keys": {"studio:a": [0, 0]}}):
+            self.assertEqual(self.send(b)[0], 400, b if len(b) < 99 else "deep")
+        self.assertEqual((self.fix(), self.files()), ("x", ["current.json"]))
+        self.assertEqual(self.open("PUT", "/api/talk", {}).status, 404)
+
+    def test_size(self):
+        c = socket.create_connection(("127.0.0.1", self.port), 5); self.addCleanup(c.close)
+        c.sendall(f"PUT /api/backup HTTP/1.1\r\nHost: localhost:{self.port}\r\nContent-Type: application/json\r\nContent-Length: {serve.MAX_BACKUP + 1}\r\n\r\n".encode())
+        self.assertIn(b" 413 ", c.recv(200))
+        self.ok(json.dumps(self.page("ế" * 4_000_000), ensure_ascii=False).encode()); self.assertEqual(len(self.fix()), 4_000_000)
+
+    def test_path_tricks(self):
+        self.ok(self.page()); secret = os.path.join(self.dir, "secret.json"); shutil.copy(os.path.join(self.folder, self.ME, "current.json"), secret)
+        for id in ("..", "../saved", "../../etc", "/etc/passwd", "a1b2c3d4e5/", "a1b2c3d4e5/../x", "a1b2c3d4e5\n", "A1B2C3D4E5", "a" * 33, "short", "", "a1b2c3d4\0", "é" * 8, "١" * 8, 5, None, ["a1b2c3d4e5"], ".lock"):
+            self.assertEqual(self.send(self.page("evil", id))[0], 400, id)
+            if isinstance(id, str) and id: self.assertEqual(self.open("GET", "/api/backup?id=" + urllib.parse.quote(id)).status, 400, id)
+        for copy in ("../../secret", "..%2f..%2fsecret", "/etc/passwd", "current.json", "x", "0000000000000-day%2f..", "0000000000000-day%0a"):
+            self.assertEqual(self.open("GET", f"/api/backup?id={self.ME}&copy={copy}").status, 400, copy)
+        self.assertEqual(self.open("GET", f"/api/backup?id={self.OTHER}").status, 404)
+        self.assertEqual(self.open("GET", f"/api/backup?id={self.ME}&copy=0000000000000-day").status, 404)
+        self.assertEqual(sorted(os.listdir(self.folder)), [".lock", self.ME])
+
+    def test_not_inside_the_app(self):
+        for folder in (ROOT, os.path.join(ROOT, "saved")):
+            with self.assertRaises(serve.Refused): serve.Backups(folder)
+        self.assertTrue(os.path.commonpath([os.path.expanduser(serve.backup_folder(8940)), ROOT]) != ROOT)
+        self.assertNotEqual(serve.backup_folder(8940), serve.backup_folder(8951), "a test server has its own")
+
+    def test_a_loss_keeps_the_rich_version(self):
+        rich = "r" * 1000
+        self.ok(self.page(rich)); self.ok(self.page(rich + "s")); self.assertEqual(self.files(), ["current.json"], "ordinary changes make no copies")
+        self.ok(self.page("[]"))
+        copies = self.browsers()[0]["copies"]
+        self.assertEqual((self.fix(), len(copies), copies[0]["sum"]), ("[]", 1, {"fix": 1001})); self.assertEqual(self.fix(copy=copies[0]["name"]), rich + "s")
+        for i in range(30): self.ok(self.page("b" * 400)); self.ok(self.page("[]"))
+        copies = self.browsers()[0]["copies"]
+        self.assertLessEqual(len(copies), serve.KEEPS + 1); self.assertEqual(max(c["sum"]["fix"] for c in copies), 1001, "the fullest one is never deleted")
+
+    def test_talk_data_is_guarded_next_to_big_videos(self):
+        video = {"studio2:v": "v" * 50_000}
+        self.ok(self.page(data={"studio:talkfix": "f" * 1000, **video})); self.ok(self.page(data=video)); self.assertEqual(len(self.browsers()[0]["copies"]), 1)
+
+    def test_one_copy_per_day(self):
+        for i in range(20):
+            self.ok(self.page(f"day{i}")); self.ok(self.page(f"day{i} evening")); self.age(20 - i)
+        self.ok(self.page("today")); copies = self.browsers()[0]["copies"]
+        self.assertTrue(all(c["name"].endswith("-day") for c in copies)); self.assertEqual(self.fix(copy=copies[0]["name"]), "day19 evening")
+        self.assertIn(len(copies), (serve.DAYS, serve.DAYS + 1))
+
+    def test_keep_and_same_data(self):
+        a = self.ok(self.page("same")); b = self.ok(self.page("same")); self.assertEqual(a, b, "nothing written")
+        self.ok(self.page("same", keep=True)); self.ok(self.page("restored"))
+        self.assertEqual([self.fix(copy=c["name"]) for c in self.browsers()[0]["copies"]], ["same"])
+
+    def test_two_writes_at_once(self):
+        pages = [self.page(c * 200_000, at=int(time.time() * 1000)) for c in "abcdefgh"]; got = []
+        ts = [threading.Thread(target=lambda p=p: got.append(self.send(p)[0])) for p in pages + [self.page("other", self.OTHER)]]
+        [t.start() for t in ts]; [t.join() for t in ts]
+        self.assertEqual(got, [200] * 9); now = self.fix()
+        self.assertEqual((len(now), len(set(now)), self.fix(self.OTHER)), (200_000, 1, "other")); self.assertEqual(self.files(), ["current.json"])
+
+    def test_an_overtaken_write_is_refused(self):
+        t = int(time.time() * 1000); self.ok(self.page("new", at=t))
+        self.assertEqual(self.send(self.page("old", at=t - 500)), (200, {"ok": False, "stale": True})); self.assertEqual(self.fix(), "new")
+        self.ok(self.page("clock was set back", at=t - 3_600_000))
+
+    def test_crash_before_the_rename(self):
+        self.ok(self.page("r" * 1000)); self.stop_server()
+        self.start("def die(*a): import os; os._exit(9)\nserve.os = type('Os', (), {**{k: staticmethod(v) if callable(v) else v for k, v in vars(serve.os).items()}, 'replace': staticmethod(die)})")
+        with self.assertRaises((OSError, http.client.HTTPException)): self.send(self.page("[]"))
+        self.server.communicate(timeout=5); self.server = None
+        self.assertTrue(any(n.startswith(".new-") for n in self.files()), "it stopped between writing and renaming")
+        self.start(); self.assertEqual(self.fix(), "r" * 1000); self.assertEqual(len(self.browsers()), 1)
+        self.ok(self.page("[]")); self.assertFalse(any(n.startswith(".new-") for n in self.files()))
+        self.assertEqual([self.fix(copy=c["name"]) for c in self.browsers()[0]["copies"]], ["r" * 1000])
+
+    def test_full_disk(self):
+        self.ok(self.page("good")); self.stop_server()
+        self.start("def full(fd): raise OSError(28, 'No space left on device')\nserve.os.fsync = full")
+        self.assertEqual(self.send(self.page("new")), (507, {"error": "No space left on device"}))
+        self.assertEqual((self.fix(), self.files()), ("good", ["current.json"]))
+
+    def test_damaged_file(self):
+        self.ok(self.page("good", keep=True)); now = os.path.join(self.folder, self.ME, "current.json")
+        for bad in ("", "{", '{"at": 1,\n', "[]"):
+            os.unlink(now)   # the older copy is the same file until the next write
+            with open(now, "w") as f: f.write(bad)
+            b = self.browsers()[0]; self.assertEqual(self.fix(copy=b["name"]), "good"); self.assertEqual(self.open("GET", f"/api/backup?id={self.ME}").status, 404)
+        self.ok(self.page("next")); self.assertEqual(self.fix(), "next"); self.assertTrue(any(n.endswith("-damaged") for n in self.files()))
+
+    def part(self, base, keys, size, **more):
+        p = self.page(base=base, keys=keys, size=size, **more); del p["data"]; return p
+
+    def test_changes_only(self):
+        p = self.page("a😀c"); self.ok(p); size = lambda s: len(s.encode("utf-16-le")) // 2 + 2
+        q = self.part(p["rev"], {"studio:talkfix": [2, 1, "\ude01x"]}, size("a😁xc"))   # cuts the emoji in half, as JavaScript does
+        self.ok(q); self.assertEqual(self.fix(), "a😁xc")
+        for bad in (self.part("rev-unknown", {"studio:talkfix": [0, 0, "x"]}, 3), self.part(q["rev"], {"studio:talkfix": [9, 9, "x"]}, 3), self.part(q["rev"], {"studio:talkfix": [0, 0, "x"]}, 99), self.part(q["rev"], {"studio:talkfix": [-1, 0, "x"]}, 3)):
+            self.assertEqual(self.send(bad)[0], 409)
+        self.assertEqual(self.fix(), "a😁xc")
+        self.ok(self.part(q["rev"], {"studio:talkfix": None, "studio:talkday": [0, 0, "{}"]}, 4))
+        self.assertEqual(json.load(self.open("GET", f"/api/backup?id={self.ME}"))["data"], {"studio2:abc_-DEF": "{}", "studio:talkday": "{}"})
+
+    def test_changes_arriving_in_the_wrong_order(self):
+        a, got = self.page("a"), []; self.ok(a)
+        b = self.part(a["rev"], {"studio:talkfix": [1, 0, "b"]}, 4); c = self.part(b["rev"], {"studio:talkfix": [2, 0, "c"]}, 5)
+        t = threading.Thread(target=lambda: got.append(self.send(c)[0])); t.start(); time.sleep(0.3); self.ok(b); t.join()
+        self.assertEqual((got, self.fix()), ([200], "abc"))
 
 
 class Units(unittest.TestCase):

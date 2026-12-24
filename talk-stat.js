@@ -4,7 +4,7 @@
 {
 /* ---------- what only computes ---------- */
 const DAY=864e5,dayOf=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4)/DAY)},num=x=>typeof x==='number'&&isFinite(x);
-const KINDS=['talk','fast','burst','retell','book','words'];
+const KINDS=['talk','fast','burst','retell','pattern','book','words'];
 /* Whatever was saved -> {day: {kind: seconds}}, the newest 400 days. */
 function readDays(v){const o={};if(!v||typeof v!=='object'||Array.isArray(v))return o;
   for(const d of Object.keys(v).filter(d=>/^\d{5}$/.test(d)).sort().slice(-400)){const x=v[d],y={};if(x&&typeof x==='object')for(const k of KINDS)if(num(x[k])&&x[k]>0)y[k]=Math.min(86400,x[k]);if(Object.keys(y).length)o[d]=y}return o}
@@ -32,12 +32,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=L;
 if(typeof window!=='undefined'&&window.Talk){
 const {$,esc,LS,isTalk}=window.Studio,X=window.Talk,{T,s1}=X,{readHist}=window.TalkLogic;
 const KEY='studio:talkday',days=()=>readDays(LS.get(KEY,{})),today=()=>dayOf(Date.now());
-const PANE={tRun:'talk',tPrep:'talk',tReplay:'talk',tFast:'fast',tBurst:'burst',tRetell:'retell',tBook:'book',tWords:'words'};
-const NAME={talk:'Hội thoại',fast:'Hỏi nhanh đáp nhanh',burst:'Bật câu',retell:'Kể 3 lần',book:'Sổ câu sai',words:'Từ đã tra'};
+const PANE={tRun:'talk',tPrep:'talk',tDone:'talk',tReplay:'talk',tFast:'fast',tBurst:'burst',tRetell:'retell',tPattern:'pattern',tBook:'book',tWords:'words'};
+const NAME={talk:'Hội thoại',fast:'Hỏi nhanh đáp nhanh',burst:'Bật câu',retell:'Kể 3 lần',pattern:'Đổi câu và số',book:'Sổ câu sai',words:'Từ đã tra'};
 /* One second of practice for every second in which the app listens, speaks or gets the next line. */
-let left=0,kind='',seen=0;
+let typed=0;$('talk').addEventListener('input',()=>typed=Date.now());   // answering by typing is practice too
+let left=0,kind='',seen=0,drawn=0;   // drawn: the day of the list on the first screen
 const flush=()=>{if(!left)return;const d=days(),t=today(),x=d[t]||(d[t]={});x[kind]=(x[kind]||0)+left;left=0;LS.set(KEY,d)};
-setInterval(()=>{const n=Date.now(),gap=n-seen;seen=n;if(!isTalk()||!(T.hear||T.hush||/^(speak|listen|wait)$/.test(T.state)))return flush();
+setInterval(()=>{const n=Date.now(),gap=n-seen;seen=n;if(drawn&&drawn!==today()&&isTalk()&&!$('tPick').hidden)X.onPick();   // left open overnight: a new day, a new list
+  if(!isTalk()||!(T.hear||T.hush||Date.now()-typed<5000||/^(speak|listen|wait)$/.test(T.state)))return flush();
   const p=(X.panes||[]).find(p=>$(p)&&!$(p).hidden),k=PANE[p];if(!k)return flush();if(k!==kind){flush();kind=k}
   left+=Math.min(gap,2000)/1000;if(left>=10)flush()},1000);
 window.addEventListener('pagehide',flush);
@@ -46,17 +48,17 @@ const mins=s=>s<60?(s?'dưới 1 phút':'0 phút'):Math.round(s/60)+' phút',run
 /* The three things for today: {done, label, sub, open}. */
 function plan(){
   const d=days()[today()]||{},did=k=>(d[k]||0)>=MIN_DAY,tool=id=>X.tools.find(t=>t.id===id),out=[];
-  const due=[['book','câu sai',X.bookDue?X.bookDue():0,()=>X.openBook()],...['burst','words'].map(id=>{const t=tool(id);return t?[id,id==='burst'?'câu bật':'từ',t.count?t.count():0,t.open]:null})].filter(x=>x&&x[2]>0).sort((a,b)=>b[2]-a[2]);
+  const due=[['book','câu sai',X.bookDue?X.bookDue():0,()=>X.openBook()],...['burst','pattern','words'].map(id=>{const t=tool(id);return t?[id,{burst:'câu bật',pattern:'mẫu câu',words:'từ'}[id],t.count?t.count():0,t.open]:null})].filter(x=>x&&x[2]>0).sort((a,b)=>b[2]-a[2]);
   if(due.length)out.push({done:false,label:'Ôn lại',sub:due.map(x=>`${x[2]} ${x[1]}`).join(', ')+' đến hạn',open:due[0][3]});
   else if(did('book')||did('words'))out.push({done:true,label:'Ôn lại',sub:'đã ôn hết phần đến hạn'});
-  const kinds=['burst','fast','retell'].filter(tool),was=kinds.filter(did),k=was[0]||nextReflex(kinds,days(),today());
+  const kinds=['burst','fast','pattern','retell'].filter(tool),was=kinds.filter(did),k=was[0]||nextReflex(kinds,days(),today());
   if(k)out.push({done:!!was.length,label:'Phản xạ',sub:was.length?was.map(x=>NAME[x]).join(', '):NAME[k],open:tool(k).open});
   const all=window.TALK_SCENARIOS||[],cat=X.cat(),mine=X.mine?X.mine():[],pool=cat==='mine'?mine:cat?all.filter(s=>s.cat===cat):all,n=nextTalk(pool.length?pool:all,readHist(LS.get('studio:talkhist',{})),today());
   if(n)out.push({done:did('talk'),label:'Hội thoại',sub:esc(n.s.vi)+(n.why==='open'?' (lần trước chưa đủ mục tiêu)':''),open:()=>X.prep(n.s.id)});
   return out}
 let P=[];
 function box(){
-  let b=$('tToday');if(!b){b=document.createElement('div');b.id='tToday';$('tOpen').after(b)}
+  drawn=today();let b=$('tToday');if(!b){b=document.createElement('div');b.id='tToday';$('tOpen').after(b)}
   const d=days(),t=today(),s=streak(d,t),any=Object.keys(d).length>0;P=plan();const next=P.findIndex(x=>!x.done);
   b.innerHTML=`<div class="stH"><b>Hôm nay</b> <span class="hint">${any?`${mins(total(d[t]))}${s>1?` · ${s} ngày liền`:''}`:'Mỗi việc khoảng 3 đến 5 phút'}</span>${any||runs().length?'<button class="btn sm" data-st="page">Xem tiến bộ</button>':''}</div>
    <ol class="stP">${P.map((x,i)=>`<li><button class="btn${i===next?' hot':''}" data-st="${i}"${x.open?'':' disabled'}><span>${x.done?'✓ ':''}<b>${x.label}</b></span><small>${x.sub}</small></button></li>`).join('')}</ol>`}
