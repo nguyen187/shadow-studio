@@ -263,7 +263,7 @@ function check(fact,typed){
   const {k,unit}=fact.val,v=fact.got.v,t=String(typed||'').slice(0,60).toLowerCase().trim();if(k==='one')return t?t===v.toLowerCase():null;
   if(!/\d/.test(t))return null;
   if(k==='price')return!!P.KINDS.price.typed({c:Math.round(v*100)},t.replace(/\s*(đô la|đô|dollars?|usd)\b.*$/,''),'');
-  if(k==='time'){const {h,m}=clock(v),am=/sáng|\ba\.?m\b/.test(t),pm=/chiều|tối|đêm|\bp\.?m\b/.test(t),x=t.replace(/\s*(buổi )?(sáng|trưa|chiều|tối|đêm)/g,'').replace(/\s*(giờ|h)?\s*rưỡi/,':30').trim();
+  if(k==='time'){const {h,m}=clock(v),am=/sáng|\ba\.?m\b/.test(t),pm=/chiều|tối|đêm|\bp\.?m\b/.test(t),x=t.replace(/\s*(buổi )?(sáng|trưa|chiều|tối|đêm)/g,'').replace(/\s*(giờ|h)?\s*rưỡi/,':30').replace(/^(\d+)\s*(?:giờ|h|g)?\s*kém\s*(\d+)(\s*(phút|p))?$/,(s,a,b)=>+b>0&&+b<60?`${(+a+23)%24}:${60-b}`:s).trim();
     if(am&&h>=12||pm&&h<12||h<12&&+(/^\d\d(?=\d\d$)|\d+/.exec(x)[0])>12&&!/^\d{3}$/.test(x))return false;return!!P.KINDS.time.typed({h:h%12||12,m},x)}
   const two=/(\d+)\s*(tiếng|giờ|h|hours?)\s*(\d+|rưỡi)?/.exec(t);if(unit==='phút'&&two)return+two[1]*60+(two[3]==='rưỡi'?30:+(two[3]||0))===v;
   const big=/^(\d+)\s*(năm|years?|tuần|weeks?)/.exec(t),by=big&&(unit==='tháng'&&/^(n|y)/.test(big[2])?12:unit==='ngày'&&/^(t|w)/.test(big[2])?7:0);if(by)return big[1]*by===v;

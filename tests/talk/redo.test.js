@@ -9,6 +9,10 @@ test('a saved conversation becomes turns; damaged lines are skipped',()=>{
   eq(s,{turns:[{ask:['Hi!','What do you need?'],text:'a room',better:'A room, please.',react:2,fl:fl(2,900),clip:{id:'a',from:0,to:9}},{ask:[],text:'two night',better:'',react:null,fl:null,clip:null}],tail:['Bye!']});
   for(const x of [null,{},{lines:5},{lines:[]},{lines:[{text:'Hi'}]}])assert.equal(R.script(x),null);
   assert.equal(R.script({lines:[{me:true,text:'hello'}]}).turns.length,1)});
+test('reactions saved before the end of the voice was corrected get the missing 0.17 s, later ones stay',()=>{
+  const l=[{text:'Hi!'},{me:true,text:'a room',react:2},{me:true,text:'typed',react:null}],at=x=>R.script({at:Date.parse(x),lines:l}).turns.map(t=>t.react);
+  eq(at('2026-12-25T01:59:59+07:00'),[2.17,null]);eq(at('2026-12-25T02:00:00+07:00'),[2,null]);
+  const old=R.before(R.script({at:Date.parse('2026-12-24T20:00:00+07:00'),lines:l}).turns,[]);assert.equal(R.sumUp(old,[{said:'x',react:1.95,hint:0,fl:null}]).change,-1);assert.equal(R.sumUp(old,[{said:'x',react:2,hint:0,fl:null}]).change,0)});
 test('history: damaged data is skipped, size is limited, this conversation always stays',()=>{
   for(const v of [null,5,'x',[],{a:1},{5:3},{5:[null,{at:'x'}]}])eq(R.readRedo(v),{});
   eq(R.readRedo({5:[{at:1,r:[1,'x',-2],h:[1,7],f:[{ms:1}]}]}),{5:[{at:1,no:1,r:[1,null,null],h:[1,0,0],f:[null,null,null]}]});

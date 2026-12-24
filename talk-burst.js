@@ -138,7 +138,7 @@ X.burst=about=>{
    <p><b>${esc(R.name)}</b>: ${n?`${n} câu đến hạn ôn`:'không có câu nào đến hạn'}, ${fresh?`${fresh} câu mới`:'không còn câu mới'}.${!n&&!fresh?' Vẫn luyện thêm được, lịch ôn giữ nguyên trừ câu nào nói sai.':''}</p>
    <label class="bq-t"><input type="checkbox" id="bqType"${typing?' checked':''}> Gõ thay vì nói</label>${X.chart(runs,'Thời gian nghĩ, đã trừ lúc đọc')}`,[['Bắt đầu <kbd>Space</kbd>','go','hot'],['Quay lại','back']]);X.show('tBurst')};
 async function go(){
-  X.unlock();X.stop();const r=R,k=T.tok,b=$('bqType'),{items,runs}=saved();if(b)typing=b.checked;
+  X.unlock();X.stop();const r=R={...R,end:0,drawn:false},k=T.tok,b=$('bqType'),{items,runs}=saved();if(b)typing=b.checked;
   Object.assign(r,{queue:plan(r.pool,items,today()),log:new Map(),think:firstThink(runs.filter(x=>x.react!=null).map(x=>x.react)),quiet:0,note:'',live:true,c:null});r.all=new Set(r.queue.map(c=>c.p.id)).size;
   if(!typing){pane('<div class="tst" role="status">Cho phép micro nếu trình duyệt hỏi…</div>',[['Dừng','back']]);const ok=await X.mic();if(k!==T.tok)return;
     if(!ok){typing=true;r.note='Không dùng được micro nên bài này chuyển sang gõ.'}}
@@ -214,7 +214,7 @@ function takeBack(r,c){const u=c.undo,id=c.p.id;if(!u||!c.said||r.log.get(id)!==
 function mine(){if(takeBack(R,R.c)){X.stop();right(true,true)}}
 /* The list refused the answer, but it is right too (talk-second.js): the miss is taken back wherever the round is by now, and the card changes only when it is still the one on the screen. */
 function also(r,c){
-  if(!takeBack(r,c))return;const res=rightKind(c);record(res,r,c);if(R!==r||r.c!==c||!r.live||!r.shown||el.hidden)return;
+  if(!takeBack(r,c))return;const res=rightKind(c);record(res,r,c);if(r.end)return total(r);if(R!==r||r.c!==c||!r.live||!r.shown||el.hidden)return;
   X.second.show(el,c.p.en,c.said,res==='slow'&&c.react!=null?` Nhưng chậm: ${s1(c.react)} / ${s1(c.target)}.`:'')}
 /* Nobody answered twice: do not keep listening to an empty room. */
 function rest(){X.stop();R.queue.unshift(R.c);R.live=false;pane('<p>Đang tạm dừng vì không nghe thấy bạn nói.</p>',[['Tiếp tục','resume','hot'],['Kết thúc','end']]);X.show('tBurst')}
@@ -222,14 +222,18 @@ function rest(){X.stop();R.queue.unshift(R.c);R.live=false;pane('<p>Đang tạm 
 /* ---------- end of the round ---------- */
 function leave(){const a=R&&R.about;X.stop();R=null;a&&typeof a==='object'?X.prep(a.id):X.pick()}
 function finish(){
-  X.stop();const r=R,A=[...r.log.values()];r.live=false;if(!A.length)return leave();
-  const ms=A.filter(a=>a.first!=='wrong'&&a.react!=null).map(a=>think(a.react,a.p.vi)),avg=ms.length?ms.reduce((a,b)=>a+b,0)/ms.length:null,n=k=>A.filter(a=>a.first===k).length,ok=A.length-n('wrong'),v=saved(),old=v.runs.findLast(x=>x.react!=null);
-  v.runs=[...v.runs,{at:Date.now(),about:typeof r.about==='object'?r.about.id:r.about,react:avg==null?null:Math.round(avg*100)/100,n:A.length,ok,slow:n('slow')}].slice(-50);LS.set(KEY,v);
+  X.stop();const r=R;r.live=false;if(!r.log.size)return leave();
+  r.end=Date.now();r.prev=saved().runs.findLast(x=>x.react!=null);total(r)}
+/* Saves the score of the round and shows it. Once more when a second opinion comes after the end: the saved score is replaced, and shown only when it is still on the screen. */
+function total(r){
+  const A=[...r.log.values()],old=r.prev,again=r.drawn;r.drawn=true;
+  const ms=A.filter(a=>a.first!=='wrong'&&a.react!=null).map(a=>think(a.react,a.p.vi)),avg=ms.length?ms.reduce((a,b)=>a+b,0)/ms.length:null,n=k=>A.filter(a=>a.first===k).length,ok=A.length-n('wrong'),v=saved(),i=v.runs.findIndex(x=>x.at===r.end);if(again&&i<0)return;
+  const run={at:r.end,about:typeof r.about==='object'?r.about.id:r.about,react:avg==null?null:Math.round(avg*100)/100,n:A.length,ok,slow:n('slow')};v.runs=(again?v.runs.with(i,run):[...v.runs,run]).slice(-50);LS.set(KEY,v);if(again&&(R!==r||r.live||el.hidden))return;const at=again&&el.contains(document.activeElement)&&document.activeElement.dataset.u;
   const todo=A.filter(a=>a.first==='wrong'||a.first==='slow').sort((a,b)=>(a.last==='wrong'?0:a.first==='wrong'?1:2)-(b.last==='wrong'?0:b.first==='wrong'?1:2)),why=a=>a.first==='wrong'?(a.last==='wrong'?'Vẫn chưa đúng':'Sai lần đầu, sau đó đúng')+(a.said?`. ${a.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(a.said)}</span>`:''):`Đúng nhưng chậm${a.react!=null?`: ${s1(a.react)} / ${s1(a.target)}`:''}`;
   const more=dueIn(r.about)+r.pool.filter(p=>!Object.hasOwn(v.items,p.id)).length;
   pane(`<div class="tsum"><div><b>${ok}/${A.length}</b>câu đúng ngay lần đầu</div><div><b>${n('slow')}</b>câu đúng nhưng chậm</div><div><b>${avg!=null?s1(avg):'–'}</b>nghĩ trung bình, đã trừ lúc đọc${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div></div>${X.chart(v.runs,'Thời gian nghĩ, đã trừ lúc đọc')}
    ${todo.length?`<p class="tcap">Câu cần luyện thêm</p><ul class="tph">${todo.map(a=>`<li>${say(aloud(a.p.en))}<span><b lang="en">${esc(a.p.en)}</b><br><span class="hint">${esc(a.p.vi)}<br>${why(a)}</span></span></li>`).join('')}</ul>`:'<p>Lượt này không có câu nào sai hay chậm.</p>'}
-   <p class="hint">${more?`Còn ${more} câu đến hạn hoặc chưa học.`:'Hôm nay đã xong phần này.'} Câu nhanh và đúng sẽ quay lại sau 1, 3, 7, 16 ngày…, câu chậm quay lại sớm hơn.</p>`,[[more?'Làm lượt nữa':'Luyện thêm','go','hot'],['Quay lại','back']]);X.show('tBurst')}
+   <p class="hint">${more?`Còn ${more} câu đến hạn hoặc chưa học.`:'Hôm nay đã xong phần này.'} Câu nhanh và đúng sẽ quay lại sau 1, 3, 7, 16 ngày…, câu chậm quay lại sớm hơn.</p>`,[[more?'Làm lượt nữa':'Luyện thêm','go','hot'],['Quay lại','back']]);if(!again)X.show('tBurst');else if(at)el.querySelector(`[data-u=${at}]`)?.focus({preventScroll:true})}
 
 /* Tiếp goes on at once, also while the voice speaks or the page listens; not in the first half second, when the press was still meant for the question. */
 function press(){if(R.shown){if(performance.now()-R.shown>500)next()}else if(T.state==='listen'){if(T.hear)T.hear.finish()}

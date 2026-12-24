@@ -38,6 +38,13 @@ Fake.delay=900;Fake.also=()=>true;localStorage.removeItem('studio:talkpattern');
 must(Object.values(read('talkpattern').items).some(x=>x.box>0&&x.n===1),'Đổi câu: miss taken back');Talk.stop();
 Talk.pattern();await K.press('#tPattern','Đổi câu');await K.press('#tPattern','Bắt đầu');await K.until(()=>T.state==='listen','the cue');const base=K.$('tPattern').querySelector('.line').textContent;n0=asks();await type('tPattern','ptTxt',base);await K.nap(300);must(asks()===n0,'the unchanged sentence is not asked about');Talk.stop();await K.nap(200);
 
+/* "Dừng" before the yes: the score on the screen and the saved one are put right, once; also when the next round has begun */
+const late=async(p,name,start)=>{const runs=()=>read(name).runs,all=()=>K.$(p).innerText;Fake.delay=1200;Fake.also=()=>true;localStorage.removeItem('studio:talkalso');
+  await start('my own words are here');await K.press('#'+p,'Dừng');must(/0\/1/.test(all())&&runs().at(-1).ok===0,p+': wrong at the end');const n=runs().length;await K.until(()=>/1\/1/.test(all()),p+': the late yes');must(runs().length===n&&runs().at(-1).ok===1&&!/Vẫn chưa đúng/.test(all()),p+': one score, right');wide();
+  await start('my other words are here');await K.press('#'+p,'Dừng');const m=runs().length;await K.press('#'+p,'Làm lượt nữa');await K.until(()=>runs().at(-1).ok===1,p+': the saved score');must(runs().length===m&&!/ngay lần đầu/.test(all()),p+': the new round stays');Talk.stop();await K.nap(200)};
+await late('tBurst','talkburst',burst);
+await late('tPattern','talkpattern',async t=>{Fake.say=[];Talk.pattern();await K.press('#tPattern','Đổi câu');await K.press('#tPattern','Bắt đầu');await type('tPattern','ptTxt',t);await K.until(()=>/Chưa đúng/.test(K.$('tPattern').innerText),'the result')});n0=asks();
+
 const fixes=[1,2,3].map(i=>({id:'zz '+i,better:'I went there '+i+'.',said:'I go there '+i,why:'w',vi:'v',type:'tense',box:0,due:0})),oldFix=localStorage.getItem('studio:talkfix');localStorage.setItem('studio:talkfix',JSON.stringify(fixes));
 Fake.say=[];Talk.pick();await K.press('#tPick','Sổ câu sai');await K.press('#tBook','Luyện lỗi này');await type('tBook','btTxt','yesterday i had a swim');must(/Chưa đúng/.test(K.$('tBook').innerText),'Luyện lỗi: wrong at first');await look('tBook','Câu của bạn cũng đúng');wide();
 await K.press('#tBook','Câu tiếp');await type('tBook','btTxt','she made dinner last night');Fake.also=()=>false;await K.nap(100);await K.press('#tBook','Câu tiếp');await K.nap(300);must(read('talkfix').length===3,'not in the book while it is asked');await K.until(()=>read('talkfix').length===4,'the wrong one in the book');

@@ -11,10 +11,12 @@ const isFl=f=>obj(f)&&num(f.ms)&&f.ms>0&&num(f.words)&&f.words>0&&Array.isArray(
 const isClip=c=>obj(c)&&!!str(c.id)&&num(c.from)&&num(c.to);
 /* A saved conversation -> {turns: [{ask: the partner's lines before it, text, better, react, fl, clip}], tail: the partner's last
    lines}; null when there is nothing to answer. */
+/* Until then the reaction was measured from the end the browser reports, 0.17 s after the voice (TAIL in talk.js): those times are too short. */
+const TAILED=Date.parse('2026-12-25T02:00:00+07:00'),reactOf=(x,at)=>!num(x)?null:num(at)&&at<TAILED?Math.round((x+0.17)*100)/100:x;
 function script(talk){const turns=[];let ask=[];
   for(const x of list(talk&&talk.lines)){if(!obj(x)||!str(x.text))continue;
     if(!x.me){ask.push(str(x.text));continue}
-    turns.push({ask,text:str(x.text),better:str(x.better),react:num(x.react)?x.react:null,fl:isFl(x.fl)?x.fl:null,clip:isClip(x.clip)?x.clip:null});ask=[]}
+    turns.push({ask,text:str(x.text),better:str(x.better),react:reactOf(x.react,talk.at),fl:isFl(x.fl)?x.fl:null,clip:isClip(x.clip)?x.clip:null});ask=[]}
   return turns.length?{turns,tail:ask}:null}
 
 /* ---------- history ---------- */

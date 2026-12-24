@@ -681,7 +681,7 @@ function cards(ids){
     const [dir,k]=id.split(':'),K=KINDS[k];let v,key;for(let i=0;i<20;i++){v=K.gen(Math.random);key=id+'|'+K.show(v);if(!seen.has(key))break}seen.add(key);
     const voice=K.aloud(v,Math.random);return{id,key,dir,k,v,voice,show:K.show(v),model:spell(dir==='hear'?voice:K.say(v)[0]),rule:K.rule,note:K.name}})}
 async function go(){
-  X.unlock();X.stop();const r=R,k=T.tok,b=$('ptType'),runs=saved().runs.filter(x=>x.kind===r.kind&&x.react!=null);if(b)typing=b.checked;
+  X.unlock();X.stop();const r=R={...R,end:0,drawn:false},k=T.tok,b=$('ptType'),runs=saved().runs.filter(x=>x.kind===r.kind&&x.react!=null);if(b)typing=b.checked;
   Object.assign(r,{queue:cards(r.ids),log:new Map(),think:firstThink(runs.map(x=>x.react)),quiet:0,note:'',live:true,c:null});r.all=new Set(r.queue.map(c=>c.key)).size;
   if(!typing&&r.kind!=='hear'){pane(title(),'<div class="tst" role="status">Cho phép micro nếu trình duyệt hỏi…</div>',[['Dừng','setup']]);const ok=await X.mic();if(k!==T.tok)return;
     if(!ok){typing=true;r.note='Không dùng được micro nên bài này chuyển sang gõ.'}}
@@ -761,21 +761,25 @@ function takeBack(r,c){const u=c.undo;if(!u||!c.said||r.log.get(c.key)!==c.put)r
 function mine(){if(takeBack(R,R.c)){X.stop();right(true,true)}}
 /* The list refused the answer, but it is right too (talk-second.js): the miss is taken back wherever the round is by now, and the card changes only when it is still the one on the screen. */
 function also(r,c){
-  if(!takeBack(r,c))return;const res=grade(c);record(res,r,c);if(R!==r||r.c!==c||!r.live||!r.shown||el.hidden)return;
+  if(!takeBack(r,c))return;const res=grade(c);record(res,r,c);if(r.end)return total(r);if(R!==r||r.c!==c||!r.live||!r.shown||el.hidden)return;
   X.second.show(el,c.best,c.said,res==='slow'&&c.react!=null?` Nhưng chậm: ${s1(c.react)} / ${s1(c.target)}.`:'')}
 /* Nobody answered twice: do not keep listening to an empty room. */
 function rest(){X.stop();R.queue.unshift(R.c);R.live=false;pane(title(),'<p>Đang tạm dừng vì không nghe thấy bạn nói.</p>',[['Tiếp tục','resume','hot'],['Kết thúc','end']])}
 
 /* ---------- end of the round ---------- */
 function finish(){
-  X.stop();const r=R,A=[...r.log.values()];r.live=false;r.asking=false;if(!A.length)return setup();
-  const ms=A.filter(a=>a.first!=='wrong'&&a.think!=null).map(a=>a.think),avg=ms.length?ms.reduce((a,b)=>a+b,0)/ms.length:null,n=k=>A.filter(a=>a.first===k).length,ok=A.length-n('wrong'),v=saved(),mineRuns=()=>v.runs.filter(x=>x.kind===r.kind),old=mineRuns().findLast(x=>x.react!=null),num=r.kind!=='pat',hear=r.kind==='hear';
-  v.runs=[...v.runs,{at:Date.now(),kind:r.kind,react:avg==null?null:Math.round(avg*100)/100,n:A.length,ok,slow:n('slow')}].slice(-90);store(v);
+  X.stop();const r=R;r.live=false;r.asking=false;if(!r.log.size)return setup();
+  r.end=Date.now();r.prev=saved().runs.findLast(x=>x.kind===r.kind&&x.react!=null);total(r)}
+/* As in talk-burst.js: once more when a second opinion comes after the end. */
+function total(r){
+  const A=[...r.log.values()],old=r.prev,again=r.drawn;r.drawn=true;
+  const ms=A.filter(a=>a.first!=='wrong'&&a.think!=null).map(a=>a.think),avg=ms.length?ms.reduce((a,b)=>a+b,0)/ms.length:null,n=k=>A.filter(a=>a.first===k).length,ok=A.length-n('wrong'),v=saved(),mineRuns=()=>v.runs.filter(x=>x.kind===r.kind),num=r.kind!=='pat',hear=r.kind==='hear',i=v.runs.findIndex(x=>x.at===r.end);if(again&&i<0)return;
+  const run={at:r.end,kind:r.kind,react:avg==null?null:Math.round(avg*100)/100,n:A.length,ok,slow:n('slow')};v.runs=(again?v.runs.with(i,run):[...v.runs,run]).slice(-90);store(v);if(again&&(R!==r||r.live||el.hidden))return;const at=again&&el.contains(document.activeElement)&&document.activeElement.dataset.u;
   const todo=A.filter(a=>a.first==='wrong'||a.first==='slow').sort((a,b)=>(a.first==='wrong'?0:1)-(b.first==='wrong'?0:1)),weak=[...new Set(A.filter(a=>a.first==='wrong').map(a=>a.c.id))];
   const why=a=>a.first==='wrong'?(a.last==='wrong'?'Vẫn chưa đúng':'Sai lần đầu, sau đó đúng')+(a.said?`. ${a.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(a.said)}</span>`:''):`Đúng nhưng chậm${a.react!=null?`: ${s1(a.react)} / ${s1(a.target)}`:''}`;
   pane(title(),`<div class="tsum"><div><b>${ok}/${A.length}</b>đúng ngay lần đầu</div>${hear?'':`<div><b>${n('slow')}</b>đúng nhưng chậm</div><div><b>${avg!=null?s1(avg):'–'}</b>nghĩ trung bình${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div>`}</div>${hear?'':X.chart(mineRuns(),'Thời gian nghĩ')}
    ${todo.length?`<p class="tcap">Cần luyện thêm</p><ul class="tph">${todo.map(a=>{const c=a.c,m=num?c.model:c.ans[0];return`<li>${say(num&&hear?c.voice:m)}<span><b lang="en">${esc(num?`${c.show}: ${m}`:m)}</b><br><span class="hint">${num?'':`<span lang="en">${esc(c.base)}</span> ${esc(c.cue)}<br>`}${why(a)}</span></span></li>`}).join('')}</ul>`:'<p>Lượt này không có câu nào sai hay chậm.</p>'}
-   ${weak.length?`<p class="hint">Mẫu còn yếu, sẽ gặp lại nhiều hơn: ${[...new Set(weak.map(x=>esc(slotName(x))))].join('; ')}.</p>`:''}<p class="hint">${hear?'Loại số gõ đúng quay lại sau 1, 3, rồi 7 ngày, loại sai quay lại ngay hôm nay.':'Mẫu nói đúng và nhanh quay lại sau 1, 3, 7, 16 ngày…, mẫu sai hoặc chậm quay lại sớm hơn, với câu khác.'}</p>`,[['Làm lượt nữa','go','hot'],['Chọn phần khác','setup'],['Quay lại','out']])}
+   ${weak.length?`<p class="hint">Mẫu còn yếu, sẽ gặp lại nhiều hơn: ${[...new Set(weak.map(x=>esc(slotName(x))))].join('; ')}.</p>`:''}<p class="hint">${hear?'Loại số gõ đúng quay lại sau 1, 3, rồi 7 ngày, loại sai quay lại ngay hôm nay.':'Mẫu nói đúng và nhanh quay lại sau 1, 3, 7, 16 ngày…, mẫu sai hoặc chậm quay lại sớm hơn, với câu khác.'}</p>`,[['Làm lượt nữa','go','hot'],['Chọn phần khác','setup'],['Quay lại','out']]);if(at)el.querySelector(`[data-u=${at}]`)?.focus({preventScroll:true})}
 
 /* Tiếp: as in talk-burst.js */
 function press(){if(R.shown){if(performance.now()-R.shown>500)next()}else if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush()
