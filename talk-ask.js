@@ -294,7 +294,7 @@ function home(){
 function brief(id){
   X.stop();const card=CARDS.find(c=>c.id===id);if(!card)return home();R={card,live:false};
   pane(esc(card.vi),`<p>${esc(card.scene)} Bạn nói chuyện với ${esc(card.who)}.</p><p class="tcap">Bạn cần hỏi</p><ol class="tgl">${card.facts.map(x=>`<li>${esc(x.vi)}</li>`).join('')}</ol>
-   <p class="hint">Hỏi theo thứ tự nào cũng được, mỗi lần một điều. Bấm Bắt đầu là micro mở ngay, nghĩ sẵn câu đầu tiên. Số liệu mỗi lần một khác.</p><label class="bq-t"><input type="checkbox" id="akType"${typing?' checked':''}> Gõ thay vì nói</label>`,[['Bắt đầu','go','hot'],['Tình huống khác','home']])}
+   <p class="hint">Hỏi theo thứ tự nào cũng được, mỗi lần một điều. Bấm Bắt đầu là micro mở ngay, nghĩ sẵn câu đầu tiên. Số liệu mỗi lần một khác.</p><label class="bq-t"><input type="checkbox" id="akType"${typing?' checked':''}> Gõ thay vì nói</label>`,[['Bắt đầu <kbd>Space</kbd>','go','hot'],['Tình huống khác','home']])}
 
 /* ---------- a round ---------- */
 async function go(){
@@ -307,7 +307,7 @@ const st=t=>{const e=$('akSt');if(e)e.textContent=t},left=()=>R.facts.filter(x=>
 function view(){
   const r=R;el.innerHTML=`<div class="hd"><b>${esc(r.card.vi)}</b><span>Đã hỏi ${r.got.size}/${r.facts.length}</span></div><ul class="ak-l" data-focus tabindex="-1" aria-label="Những điều cần hỏi">${r.facts.map(x=>`<li class="${r.got.has(x.id)?'ok':''}"><span aria-hidden="true">${r.got.has(x.id)?'✓':'○'}</span> ${esc(x.vi)}${r.got.has(x.id)?'<span class="ak-h">, đã hỏi</span>':''}</li>`).join('')}</ul>
    <div class="ak-n" id="akNote" role="status">${note()}</div><div class="tbar" id="akBar" aria-hidden="true" hidden><i></i></div><div class="tst" id="akSt"></div>
-   <div class="row">${typing?'':btn(['■ Nói xong <kbd>Space</kbd>','press','rec'])}${r.last?btn(['🔊 Nghe lại','replay']):''}${left().length?btn(['Gợi ý câu hỏi','hint']):''}<form class="tin" id="akForm"><input id="akTxt" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="${typing?'Gõ câu hỏi tiếng Anh…':'Hoặc gõ câu hỏi…'}" aria-label="Gõ câu hỏi"><button class="btn" type="submit">Hỏi</button></form>${typing?btn(['🎙 Dùng micro','mic']):''}${btn(['Xong','end'])}</div>`;
+   <div class="row">${typing?'':btn(['■ Nói xong <kbd>Space</kbd>','press','rec'])}${r.last?btn(['🔊 Nghe lại','replay']):''}${left().length?btn(['Gợi ý câu hỏi','hint']):''}<form class="tin" id="akForm"><input id="akTxt" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="${typing?'Gõ câu hỏi tiếng Anh…':'Hoặc gõ câu hỏi…'}" aria-label="Gõ câu hỏi"><button class="btn" type="submit">Hỏi</button></form>${typing?btn(['🎙 Dùng micro','mic']):''}${btn(['Dừng','end'])}</div>`;
   if(el.hidden)X.show('tAsk');const i=$('akTxt'),hold=()=>{if(T.state==='listen'){X.stop();T.state='type';$('akBar').hidden=true;st('Gõ xong bấm Enter, hoặc bấm Nói.');talkBtn(false)}};
   i.onfocus=hold;i.oninput=()=>{if(i.value.trim())hold()};
   $('akForm').onsubmit=e=>{e.preventDefault();const t=i.value.trim();if(!t||!/^(speak|listen|type)$/.test(T.state))return;X.stop();heard(t,null,true)};
@@ -333,13 +333,13 @@ async function heard(said,react,typed){
   view();const done=!left().length||a.kind==='end';voice(a.say,done)}
 /* The partner says it; then the learner's turn, or the check when everything was asked. */
 async function voice(text,done){
-  const k=T.tok;T.state='speak';talkBtn(false);st('🔊 Đang nghe trả lời…');const b=el.querySelector('[data-u=press]');if(b)b.innerHTML='Bỏ qua tiếng <kbd>Space</kbd>';
+  const k=T.tok;T.state='speak';talkBtn(false);st('🔊 Đang nghe trả lời…');const b=el.querySelector('[data-u=press]');if(b)b.innerHTML='Ngắt lời <kbd>Space</kbd>';
   const end=await X.speak(text,X.level().rate);if(k!==T.tok)return;
   if(done){T.state='next';st('Đã hỏi xong. Bấm Nghe lại nếu cần, hoặc làm phần kiểm tra.');const p=el.querySelector('[data-u=press]'),e=el.querySelector('[data-u=end]');if(p){p.innerHTML='Kiểm tra <kbd>Space</kbd>';p.className='btn hot'}if(p)e.hidden=true;else{e.textContent='Kiểm tra';e.className='btn hot';e.focus({preventScroll:true})}return}
   turn(end)}
 /* The first question still to ask, in English. Its time does not count. */
 function hint(){const r=R,x=left()[0];if(!x||!/^(speak|listen|type)$/.test(T.state))return;X.stop();r.hint={vi:x.vi,q:x.q[0]};r.fresh=false;setNote();turn(0,'Hỏi câu này đi.')}
-function rest(){X.stop();R.live=false;pane(esc(R.card.vi),'<p>Đang tạm dừng vì không nghe thấy bạn nói.</p>',[['Tiếp tục','resume','hot'],['Xong','end']])}
+function rest(){X.stop();R.live=false;pane(esc(R.card.vi),'<p>Đang tạm dừng vì không nghe thấy bạn nói.</p>',[['Tiếp tục','resume','hot'],['Kết thúc','end']])}
 
 /* ---------- the check ---------- */
 const mean=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
@@ -367,12 +367,12 @@ function result(){
    <ul class="tph ak-r">${r.rows.map(({x,g,form:f,ok,typed})=>g?`<li>${say(f.model,'Nghe câu mẫu')}<span><b>${esc(x.vi)}</b>${g.react!=null?` <span class="hint">${s1(g.react)}</span>`:''}${g.hint?' <span class="hint">có xem gợi ý</span>':''}<br><span class="hint">${g.typed?'Bạn gõ':'Máy nghe'}:</span> <span lang="en">${esc(g.said)}</span><br>${STATE[f.state](f)}${f.state==='ok'?'':`<br><span class="ak-m" lang="en">${f.state==='wrong'?X.mark(f.model,g.said):esc(f.model)}</span>`}
      <br><span class="hint">Trả lời:</span> <span lang="en">${esc(x.got.en)}</span>${r.quiz?ok?' <span class="ak-ok">✓ nghe đúng</span>':` <span class="ak-bad">${typed?`Bạn ghi: ${esc(typed)}`:'Bạn bỏ trống'}. Đúng là: ${esc(x.got.vi)}</span>`:''}</span></li>`
      :`<li>${say(x.q[0],'Nghe câu mẫu')}<span><b>${esc(x.vi)}</b> <span class="hint">chưa hỏi</span><br><span class="ak-m" lang="en">${esc(x.q[0])}</span></span></li>`).join('')}</ul>${X.chart(saved().runs,'Thời gian trước khi hỏi')}`,
-   [['Làm lại với số liệu khác','go','hot'],...(wrong.length&&!r.kept?[[`Lưu ${wrong.length} câu sai vào Sổ câu sai`,'keep']]:[]),['Tình huống khác','home']])}
+   [['Làm lại với số liệu khác','go','hot'],...(wrong.length&&!r.kept?[[`Lưu ${wrong.length} câu sai vào Sổ câu sai`,'keep']]:[]),['Tình huống khác','home'],['Quay lại','out']])}
 function keep(b){for(const {x,g,form:f} of R.wrong)X.keep({better:f.model,said:g.said,why:f.why,vi:'Hỏi '+x.vi},{vi:R.card.vi});R.kept=true;b.disabled=true;b.textContent='✓ Đã lưu vào Sổ câu sai'}
 
 function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush();else if(T.state==='next')finish();else if(T.state==='type'&&!typing){X.unlock();X.hush();$('akTxt').value='';turn(0,'🎙 Nói đi!',true)}}
 X.askHome=home;
-X.tools.push({id:'ask',label:`🙋 ${NAME}`,title:'Bạn hỏi để tìm ra giá, giờ, địa điểm…, người kia chỉ trả lời điều bạn hỏi',open:home});
+X.tools.push({id:'ask',label:`🙋 ${NAME}`,title:'Hỏi để tìm ra giá, giờ, địa điểm…',open:home});
 X.spaces.push(()=>{if(el.hidden||!R||!R.live)return false;press();return true});
 el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||e.detail>1)return;const a=b.dataset.u;if($('akType'))typing=$('akType').checked;
   if(b.dataset.c)return brief(b.dataset.c);if(b.dataset.a){const x=R.facts.find(y=>y.id===b.dataset.a);X.unlock();X.stop();R.again++;return void X.speak(x.got.en,X.level().rate)}

@@ -182,7 +182,7 @@ function finish(){
    <table class="rtt"><thead><tr><td></td>${[1,2,3].map(i=>`<th scope="col">Lần ${i}</th>`).join('')}</tr></thead><tbody>${row('Từ mỗi phút khi đang nói',x=>x.wpm??'–',' class="rtm"')}${row('Thời gian nói',x=>x.secs+'s')}${row('Số từ',x=>x.words)}${row('Lần ngừng hơn 1 giây',x=>x.pauses??'–')}${row('Phần thời gian ngừng lâu',x=>pc(x.share))}</tbody></table>
    <p class="hint">Lần sau ngắn hơn nên ít từ hơn là bình thường: hãy nhìn từ mỗi phút.${a.some(x=>x.wpm==null||x.pauses==null)?' Dấu – là không đo được.':''}</p>
    ${clip.length?`<div class="row" id="rtPl"></div>`:'<p class="hint">Không có bản ghi để nghe lại.</p>'}
-   <div id="rtFb" aria-live="polite">${fbHtml(r)}</div>${progress(talks())}${btns([['Kể lại chuyện này','again','hot'],['Chủ đề khác','open'],['Chọn tình huống','back']])}`);
+   <div id="rtFb" aria-live="polite">${fbHtml(r)}</div>${progress(talks())}${btns([['Kể lại chuyện này','again','hot'],['Chủ đề khác','open'],['Quay lại','back']])}`);
   r.clips=clip;player();if(X.onDone)X.onDone()}
 /* Round 1 and round 3 after each other: the difference is easier to hear than to read. */
 function player(){const r=R,el=$('rtPl');if(!el)return;const c=r.clips,b=(t,p)=>`<button class="btn${r.playing?' pri':''}" data-p="${p}">${t}</button>`;

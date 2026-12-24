@@ -65,3 +65,5 @@ test('grade needs the corrected words',()=>{
 test('review schedule',()=>{
   let c={box:0,due:100};const seen=[];for(let d=100,i=0;i<7;i++){c=L.schedule(c,true,false,d);seen.push(c.due-d);d=c.due}eq(seen,[1,3,7,16,35,60,60]);
   eq(L.schedule({box:4,due:100},false,false,100),{box:0,due:100});eq(L.schedule({box:0,due:100},true,true,100),{box:1,due:101});eq(L.schedule({box:3,due:120},true,false,100),{box:3,due:120})});
+require('node:test')('sentences that only differ in spelling',()=>{const {sameSound:s}=require('../../talk-logic.js'),ok=require('node:assert/strict').equal;
+  ok(s('A glass of wine, too.','a glass of wine to'),true);ok(s("They're here.",'there hear'),true);ok(s('I went home.','I go home'),false);ok(s('I want two rooms.','I want to room'),false);ok(s('I have two','I have'),false)});

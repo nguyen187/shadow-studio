@@ -40,7 +40,7 @@ X.drill=betters=>drill([...new Set(betters.map(norm))]);
 function drill(ids){X.unlock();D={ids:[...ids],all:ids.length,missed:new Set(),right:0};card()}
 function card(){
   X.stop();const d=D,el=$('tBook');let x;while(d.ids.length&&!(x=book().find(y=>y.id===d.ids[0])))d.ids.shift();
-  if(!x){el.innerHTML=`<h2>Xong ${d.all} câu</h2><p>Nói đúng ngay lần đầu: <b>${d.right}/${d.all}</b>${d.missed.size?'. Câu sai lần đầu sẽ quay lại vào ngày mai.':'.'}</p><div class="row"><button class="btn hot" data-b="pick">Chọn tình huống</button><button class="btn" data-b="book">Sổ câu sai</button></div>`;D=null;X.show('tBook');return}
+  if(!x){el.innerHTML=`<h2>Xong ${d.all} câu</h2><p>Nói đúng ngay lần đầu: <b>${d.right}/${d.all}</b>${d.missed.size?'. Câu sai lần đầu sẽ quay lại vào ngày mai.':'.'}</p><div class="row"><button class="btn hot" data-b="pick">Quay lại</button><button class="btn" data-b="book">Sổ câu sai</button></div>`;D=null;X.show('tBook');return}
   d.x=x;d.over=false;
   el.innerHTML=`<div class="hd"><b data-focus>Còn ${d.ids.length} câu</b><button class="btn sm" data-b="book">Dừng</button></div>
    <p class="hint" style="margin:0">${x.vi?'Nói câu này bằng tiếng Anh:':'Bạn từng nói thế này. Nói lại cho đúng:'}</p><p class="line"${x.vi?'':' lang="en"'}>${esc(x.vi||x.said)}</p>
@@ -72,9 +72,9 @@ $('tBook').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   else if(b.dataset.del&&sure(b)){save(book().filter(x=>x.id!==b.dataset.del));const y=scrollY;openBook();scrollTo(0,y)}});
 
 /* ---------- picker extras ---------- */
-X.onPick=()=>{const n=due().length,all=book().length;
-  const tool=(x,i)=>{if(x.hidden&&x.hidden())return'';const c=x.count?x.count():0;return`<button class="btn" data-tool="${i}" title="${esc(x.title||'')}">${esc(x.label)}${c?` (${c})`:''}</button>`},group=(name,key,html)=>`<div class="tgrp" role="group" aria-label="${name}" data-g="${key}"><span class="hint">${name}</span><div class="row">${html}</div></div>`,old=x=>x.id==='words';   // the box Hôm nay says what is next, so nothing is highlighted here
-  $('tMore').innerHTML=group('Phản xạ','reflex',X.tools.map((x,i)=>old(x)?'':tool(x,i)).join(''))+group('Ôn lại','review',`<button class="btn" data-m="book">✏️ Sổ câu sai${n?`: ${n} đến hạn`:all?` (${all})`:''}</button>`+X.tools.map((x,i)=>old(x)?tool(x,i):'').join(''))+group('Khác','more',`<button class="btn" data-m="new">＋ Tự viết tình huống</button>${X.check?'<button class="btn" data-m="check">Kiểm tra micro và loa</button>':''}`)+(X.check&&!LS.get('studio:talkmic',null)?'<p class="hint" style="margin:0">Nên kiểm tra micro và loa một lần trước khi nói, để app đo phản xạ đúng.</p>':'')};
+X.onPick=()=>{const n=due().length;
+  const late=n=>n?` · ${n} đến hạn`:'',tool=(x,i)=>{if(x.hidden&&x.hidden())return'';const c=x.count?x.count():0;return`<button class="btn" data-tool="${i}" title="${esc(x.title||'')}">${esc(x.label)}${late(c)}</button>`},group=(name,key,html)=>`<div class="tgrp" role="group" aria-label="${name}" data-g="${key}"><span class="hint">${name}</span><div class="row">${html}</div></div>`,old=x=>x.id==='words';   // the box Hôm nay says what is next, so nothing is highlighted here
+  $('tMore').innerHTML=group('Phản xạ','reflex',X.tools.map((x,i)=>old(x)?'':tool(x,i)).join(''))+group('Ôn lại','review',`<button class="btn" data-m="book">✏️ Sổ câu sai${late(n)}</button>`+X.tools.map((x,i)=>old(x)?tool(x,i):'').join(''))+group('Khác','more',`<button class="btn" data-m="new">＋ Tự viết tình huống</button>${X.check?'<button class="btn" data-m="check">Kiểm tra micro và loa</button>':''}`)};
 $('tMore').onclick=e=>{const tool=e.target.closest('[data-tool]');if(tool)return X.tools[tool.dataset.tool].open();const b=e.target.closest('[data-m]');if(b)({book:openBook,check:()=>X.check(),new:()=>form(null)})[b.dataset.m]()};
 
 /* ---------- the learner's own scenarios: free text, so always escaped on the page and quoted as data for the model ---------- */

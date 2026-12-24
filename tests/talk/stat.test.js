@@ -8,5 +8,10 @@ test('weeks: each run in the right week, nothing measured is null',()=>{const no
 test('next talk: unfinished first, but not twice on one day, then new, then oldest',()=>{const g=[1,2,3],l=['a','b','c'].map(id=>({id,goals:g})),at=d=>d*D+D/2,t=S.dayOf(at(50));
   assert.equal(S.nextTalk(l,{},t).s.id,'a');assert.equal(S.nextTalk(l,{a:[{at:at(49),done:1}]},t).s.id,'a');assert.equal(S.nextTalk(l,{a:[{at:at(50),done:1}]},t).s.id,'b');
   assert.equal(S.nextTalk(l,{a:[{at:at(40),done:3}],b:[{at:at(30),done:3}],c:[{at:at(45),done:3}]},t).s.id,'b');assert.equal(S.nextTalk([],{},t),null)});
+test('next talk: a situation missed twice in a row does not come back every day',()=>{const l=['a','b'].map(id=>({id,goals:[1,2,3]})),at=d=>d*D+D/2,t=S.dayOf(at(50));
+  assert.equal(S.nextTalk(l,{a:[{at:at(48),done:1},{at:at(49),done:2}]},t).s.id,'b');assert.equal(S.nextTalk(l,{a:[{at:at(47),done:3},{at:at(49),done:2}]},t).s.id,'a')});
+test('play again: the last conversation before today, once, only with corrections',()=>{const at=d=>d*D+D/2,t=S.dayOf(at(50)),talk=(d,better)=>({at:at(d),lines:[{text:'x',better}]});
+  assert.equal(S.nextRedo([talk(50,'y'),talk(49,'y'),talk(48,'y')],{},t).at,at(49));assert.equal(S.nextRedo([talk(49,'y'),talk(48,'y')],{[at(49)]:[{}]},t),null);assert.equal(S.nextRedo([talk(49)],{},t),null);assert.equal(S.nextRedo([talk(40,'y')],{},t),null);assert.equal(S.nextRedo([],{},t),null)});
+test('the plan of another day or a damaged one is not used',()=>{eq(S.readPlan({day:5,k:'ask',rev:['book','x']},5),{k:'ask',rev:['book']});for(const v of [null,3,{},{day:4,k:'ask',rev:[]},{day:5,k:'zz',rev:[]},{day:5,k:'ask'}])assert.equal(S.readPlan(v,5),null)});
 test('reflex exercises take turns',()=>{const k=['burst','fast','retell'],o=x=>({[x]:90});assert.equal(S.nextReflex(k,{10:o('burst'),11:o('fast')},12),'retell');assert.equal(S.nextReflex(k,{9:o('retell'),10:o('burst'),11:o('fast')},12),'retell');assert.ok(k.includes(S.nextReflex(k,{},12)));assert.equal(S.nextReflex([],{},12),undefined)});
 test('Bạn hỏi counts as practice',()=>eq(S.readDays({20000:{ask:70}}),{20000:{ask:70}}));

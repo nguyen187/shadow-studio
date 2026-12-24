@@ -665,12 +665,12 @@ function setupPat(focus){
   const lv=[1,2,3].map(l=>`<div class="tcats pt-l"><span class="hint">${LEVELS[l]}</span>${GROUPS.filter(x=>x.level===l).map(x=>chip('g',x.id,esc(x.name),g===x,dueIn(x.skills.map(s=>s.id)))).join('')}</div>`).join('');
   pane(PAT,`<p>Nghe một câu tiếng Anh, sau đó màn hình hiện yêu cầu, bạn nói ngay câu đã đổi. Nghĩ càng ít càng tốt.</p><div class="tcats">${chip('g','','Máy chọn: mẫu đến hạn và mẫu yếu trước',!g,0)}</div>${lv}
    ${g?`<ul class="pt-r">${g.skills.map(s=>{const x=s.list[0];return`<li>${esc(s.rule)}<br><span lang="en">${esc(x.base)}</span> <span class="hint">${esc(x.cue)}</span> → <b lang="en">${esc(x.ans[0])}</b></li>`}).join('')}</ul>`:''}
-   ${typeBox()}${X.chart(v.runs.filter(x=>x.kind==='pat'),'Thời gian nghĩ')}`,[['Bắt đầu','go','hot'],['Quay lại','home']]);refocus(focus)}
+   ${typeBox()}${X.chart(v.runs.filter(x=>x.kind==='pat'),'Thời gian nghĩ')}`,[['Bắt đầu <kbd>Space</kbd>','go','hot'],['Quay lại','home']]);refocus(focus)}
 function setupNum(focus){
   X.stop();const v=saved(),{k,dir}=v.pick;R={kind:dir,ids:k?[`${dir}:${k}`]:IDS[dir],live:false};
   pane(NUM,`<p>${dir==='say'?'Màn hình hiện một con số, bạn đọc ngay bằng tiếng Anh.':'Máy đọc một con số, bạn gõ lại bằng chữ số. Được nghe lại bao nhiêu lần cũng được.'}</p>
    <div class="tcats">${Object.keys(DIR).map(d=>chip('d',d,DIR[d],d===dir,dueIn(IDS[d]))).join('')}</div><div class="tcats">${chip('k','','Trộn các loại',!k,0)}${Object.keys(KINDS).map(x=>chip('k',x,KINDS[x].name,x===k,dueIn([`${dir}:${x}`]))).join('')}</div>
-   ${k?`<p class="hint">${esc(KINDS[k].rule)}</p>`:''}${dir==='say'?typeBox():''}${dir==='say'?X.chart(v.runs.filter(x=>x.kind==='say'),'Thời gian nghĩ'):''}`,[['Bắt đầu','go','hot'],['Quay lại','home']]);refocus(focus)}
+   ${k?`<p class="hint">${esc(KINDS[k].rule)}</p>`:''}${dir==='say'?typeBox():''}${dir==='say'?X.chart(v.runs.filter(x=>x.kind==='say'),'Thời gian nghĩ'):''}`,[['Bắt đầu <kbd>Space</kbd>','go','hot'],['Quay lại','home']]);refocus(focus)}
 const typeBox=()=>`<label class="bq-t"><input type="checkbox" id="ptType"${typing?' checked':''}> Gõ thay vì nói</label>`;
 const refocus=a=>{const b=a&&el.querySelector(a);if(b)b.focus({preventScroll:true})},setup=f=>R.kind==='pat'?setupPat(f):setupNum(f);
 
@@ -689,7 +689,7 @@ async function go(){
 const st=t=>{const e=$('ptSt');if(e)e.textContent=t},byKey=()=>typing||R.kind==='hear';
 /* Draws the card. en: the right answer as HTML, or '' while it is asked. */
 function view({en='',info='',btns=[],form=true}){
-  const r=R,c=r.c,left=new Set([c.key,...r.queue.map(x=>x.key)]).size,num=r.kind!=='pat',hear=r.kind==='hear',top=num?(hear&&!en?'🔊 …':c.show):c.base;
+  const r=R,c=r.c;r.shown=en?performance.now():0;const left=new Set([c.key,...r.queue.map(x=>x.key)]).size,num=r.kind!=='pat',hear=r.kind==='hear',top=num?(hear&&!en?'🔊 …':c.show):c.base;
   el.innerHTML=`<div class="hd"><b>${num?DIR[r.kind]:PAT}</b><span>Còn ${left}/${r.all} ${num?'số':'câu'}</span></div>${r.note?`<p class="hint">${esc(r.note)}</p>`:''}
    <p class="line ${num?'pt-n':'pt-b'}" data-focus tabindex="-1"${num&&c.k!=='date'&&c.k!=='year'?' lang="en"':num?'':' lang="en"'}>${esc(top)}</p>${num?`<p class="hint pt-k">${esc(c.note)}</p>`:`<p class="pt-c" id="ptCue" aria-live="assertive">${en?esc(c.cue):'…'}</p>`}
    ${en?`<p class="tans bq-en" lang="en">${en}</p>`:''}${info?`<div class="bq-in">${info}</div>`:''}<div class="tbar" id="ptBar" aria-hidden="true" hidden><i></i></div><div class="tst" id="ptSt"${en?' role="status"':''}></div>
@@ -706,16 +706,17 @@ const toType=m=>{typing=true;T.state='';R.note=m;R.queue.unshift(R.c);next()};
 /* Stops the voice and starts again with the same number. */
 async function replay(){X.stop();const c=R.c,k=T.tok;T.state='speak';st('🔊 Nghe…');await X.speak(c.voice,X.level().rate);if(k!==T.tok)return;T.state='type';st('Gõ bằng chữ số rồi bấm Enter.')}
 
+const NOW=['■ Nói xong <kbd>Space</kbd>','press','rec'],nowTalk=()=>{const b=el.querySelector('[data-u=press]');if(b){b.innerHTML=NOW[0];b.className='btn rec'}};
 async function ask(){
   const r=R,c=r.c,mic=!byKey();r.asking=true;c.target=Math.round((r.kind==='pat'?readTime(c.cue):0.5)*10+r.think*10)/10;
-  view({btns:[...(r.kind==='hear'?[['🔊 Nghe lại','replay']]:mic?[['■ Nói xong <kbd>Space</kbd>','press','rec']]:[]),[r.kind==='hear'?'Không nghe ra':'Không biết','skip']]});
+  view({btns:[...(r.kind==='hear'?[['🔊 Nghe lại','replay']]:mic?[r.kind==='pat'?['Ngắt lời <kbd>Space</kbd>','press']:NOW]:[]),['Xem đáp án','skip']]});
   if(r.kind==='hear')return replay();
   if(r.kind==='pat'){const k=T.tok;T.state='speak';st('🔊 Nghe câu gốc…');await X.speak(c.base,X.level().rate);if(k!==T.tok)return;$('ptCue').textContent=c.cue}
-  if(!mic||$('ptTxt').value.trim()){T.state='type';st(r.kind==='pat'?'Gõ câu đã đổi.':'Gõ cách đọc bằng chữ, ví dụ: seven thirty.');return}
+  if(!mic||$('ptTxt').value.trim()){T.state='type';if(mic){const b=el.querySelector('[data-u=press]');b.innerHTML='● Nói <kbd>Space</kbd>';b.className='btn pri'}st(r.kind==='pat'?'Gõ câu đã đổi.':'Gõ cách đọc bằng chữ, ví dụ: seven thirty.');return}
   listen()}
 /* The microphone opens the moment the cue appears. again: sound was heard but no words came. */
 function listen(again,note='Chưa nghe ra chữ nào. Nói lại nhé.'){
-  const r=R,g=r.c.target,from=again?0:performance.now(),bar=$('ptBar');let sound=false;T.state='listen';st(again?note:'🎙 …');
+  const r=R,g=r.c.target,from=again?0:performance.now(),bar=$('ptBar');let sound=false;T.state='listen';nowTalk();st(again?note:'🎙 …');
   X.hear(from,{live(x,ms,loud,left){const w=ms/1000;sound=sound||loud;if(!X.ending(bar,left)){bar.hidden=again||!!x||loud;if(!bar.hidden){bar.firstElementChild.style.width=Math.min(100,w/g*100)+'%';bar.classList.toggle('late',w>g)}}
       if(x||loud||!again)st(x?'🎙 '+x:loud?'🎙 Đang nghe bạn nói…':`🎙 Nói đi! ${s1(w)} / ${s1(g)}`);if(!x&&w>g+(loud?14:6)&&T.hear)T.hear.finish()},
     closing(){T.state='wait';bar.hidden=true},fail:toType,
@@ -766,10 +767,11 @@ function finish(){
   const why=a=>a.first==='wrong'?(a.last==='wrong'?'Vẫn chưa đúng':'Sai lần đầu, sau đó đúng')+(a.said?`. ${a.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(a.said)}</span>`:''):`Đúng nhưng chậm${a.react!=null?`: ${s1(a.react)} / ${s1(a.target)}`:''}`;
   pane(title(),`<div class="tsum"><div><b>${ok}/${A.length}</b>đúng ngay lần đầu</div>${hear?'':`<div><b>${n('slow')}</b>đúng nhưng chậm</div><div><b>${avg!=null?s1(avg):'–'}</b>nghĩ trung bình${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div>`}</div>${hear?'':X.chart(mineRuns(),'Thời gian nghĩ')}
    ${todo.length?`<p class="tcap">Cần luyện thêm</p><ul class="tph">${todo.map(a=>{const c=a.c,m=num?c.model:c.ans[0];return`<li>${say(num&&hear?c.voice:m)}<span><b lang="en">${esc(num?`${c.show}: ${m}`:m)}</b><br><span class="hint">${num?'':`<span lang="en">${esc(c.base)}</span> ${esc(c.cue)}<br>`}${why(a)}</span></span></li>`}).join('')}</ul>`:'<p>Lượt này không có câu nào sai hay chậm.</p>'}
-   ${weak.length?`<p class="hint">Mẫu còn yếu, sẽ gặp lại nhiều hơn: ${[...new Set(weak.map(x=>esc(slotName(x))))].join('; ')}.</p>`:''}<p class="hint">${hear?'Loại số gõ đúng quay lại sau 1, 3, rồi 7 ngày, loại sai quay lại ngay hôm nay.':'Mẫu nói đúng và nhanh quay lại sau 1, 3, 7, 16 ngày…, mẫu sai hoặc chậm quay lại sớm hơn, với câu khác.'}</p>`,[['Làm lượt nữa','go','hot'],['Chọn phần khác','setup']])}
+   ${weak.length?`<p class="hint">Mẫu còn yếu, sẽ gặp lại nhiều hơn: ${[...new Set(weak.map(x=>esc(slotName(x))))].join('; ')}.</p>`:''}<p class="hint">${hear?'Loại số gõ đúng quay lại sau 1, 3, rồi 7 ngày, loại sai quay lại ngay hôm nay.':'Mẫu nói đúng và nhanh quay lại sau 1, 3, 7, 16 ngày…, mẫu sai hoặc chậm quay lại sớm hơn, với câu khác.'}</p>`,[['Làm lượt nữa','go','hot'],['Chọn phần khác','setup'],['Quay lại','out']])}
 
-function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush();else if(T.state==='next')next()
-  else if(T.state==='type'&&!byKey()&&R.asking){X.unlock();X.hush();const b=el.querySelector('[data-u=press]');b.innerHTML='■ Nói xong <kbd>Space</kbd>';b.className='btn rec';listen(true,'🎙 Nói đi!')}}   // went to the text box and came back: not timed
+/* Tiếp: as in talk-burst.js */
+function press(){if(R.shown){if(performance.now()-R.shown>500)next()}else if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush()
+  else if(T.state==='type'&&!byKey()&&R.asking){X.unlock();X.hush();listen(true,'🎙 Nói đi!')}}   // went to the text box and came back: not timed
 X.pattern=home;
 X.tools.push({id:'pattern',label:'🔁 Đổi câu và số',title:'Đổi câu theo yêu cầu, đọc nhanh số, giờ và giá tiền',open:home,count:()=>dueIn([...IDS.pat,...IDS.say,...IDS.hear])});
 X.spaces.push(()=>{if(el.hidden||!R||!R.live)return false;press();return true});

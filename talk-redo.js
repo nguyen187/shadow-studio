@@ -92,7 +92,7 @@ function save(r){if(r.saved||!answered(r))return;r.saved=true;
 function leave(){const r=R;if(!r)return;R=null;if(r.stage==='run')save(r);drop(r)}
 
 /* ---------- start ---------- */
-X.canRedo=t=>!!script(t);
+X.canRedo=t=>!!script(t);X.readRedo=readRedo;
 X.redo=async(at,back)=>{
   const k=T.tok,talk=(await X.talks()).find(x=>x.at===at),s=talk&&script(talk);if(k!==T.tok)return;
   if(!s)return toast(talk?'Cuộc này không có câu nào của bạn để diễn lại.':'Không tìm thấy cuộc này.');

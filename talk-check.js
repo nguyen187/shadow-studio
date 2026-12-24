@@ -8,7 +8,7 @@ const CTRL=[['Quay lại','back']],row=l=>`<div class="row">${l.map(([t,a,c])=>`
 let report='';
 function view(html,btns){$('tMicro').innerHTML='<h2>Kiểm tra micro và loa</h2>'+html+row(btns);X.show('tMicro')}
 X.check=()=>{X.stop();let o=LS.get('studio:talkmic',null);if(!o||!o.at||!o.raw)o=null;report=o?JSON.stringify(o.raw):'';
-  view(`<p>Mất khoảng 15 giây. Làm một lần, và làm lại khi đổi micro, tai nghe hoặc phòng.</p><ol class="tgl"><li>Giữ im lặng 3 giây.</li><li>Nghe máy nói một câu, vẫn im lặng.</li><li>Đọc to một câu ngắn.</li></ol>${o?`<p class="hint">Lần trước: ${new Date(o.at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}, ${o.cal?'đo tốt':'chưa đo được'}.</p>`:''}`,[['Bắt đầu','go','hot'],...(o?[['Chép kết quả lần trước','copy']]:[]),...CTRL])};
+  view(`<p>Mất khoảng 15 giây. Làm một lần, và làm lại khi đổi micro, tai nghe hoặc phòng.</p><ol class="tgl"><li>Giữ im lặng 3 giây.</li><li>Nghe máy nói một câu, vẫn im lặng.</li><li>Đọc to một câu ngắn.</li></ol>${o?`<p class="hint">Lần trước: ${new Date(o.at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}, ${o.cal?'đo tốt':'chưa đo được'}.</p>`:''}`,[['Bắt đầu <kbd>Space</kbd>','go','hot'],...(o?[['Chép kết quả lần trước','copy']]:[]),...CTRL])};
 const step=(n,t,big='')=>{$('tMicro').innerHTML=`<h2>Kiểm tra micro và loa</h2><p class="tcap">Bước ${n}/3</p><p>${t}</p>${big?`<p class="line" lang="en">${big}</p>`:''}<div class="tst" id="cSt" role="status"></div>`+row([['Dừng','back']])};
 async function run(){
   X.stop();X.unlock();const k=T.tok,gone=()=>k!==T.tok;T.state='check';

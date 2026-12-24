@@ -2,7 +2,7 @@ body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none
 #talk{background:var(--pan);border:1px solid var(--ln);border-radius:14px;padding:16px}#talk h2{font-size:22px}#talk h2:focus,#talk [data-focus]:focus{outline:none}
 #talk button:focus-visible,#talk select:focus-visible,#talk summary:focus-visible,#talk .tx:focus-visible,.modes button:focus-visible{outline:3px solid var(--co);outline-offset:1px}
 #talk .btn{white-space:normal}#talk .say{min-height:28px;padding:0 8px;font-size:13px}#talk .sm{min-height:32px;padding:0 12px;font-size:14px}
-.tsc{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:12px 0}.tsc .card{background:var(--bg)}
+.tsc{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:12px 0}.tsc .card{background:var(--bg);display:flex;flex-direction:column;align-items:flex-start}
 .tcats{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}.tcats .btn{min-height:34px;padding:0 12px;font-size:14px}
 .tcap{font-weight:700;margin:14px 0 4px}.tgl{margin:0;padding-left:22px}
 .tph{list-style:none;margin:0;padding:0}.tph li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--ln);line-height:1.45}.tph li>span{flex:1}
@@ -28,7 +28,7 @@ body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none
 #talk .hint.slow{color:var(--warn)}.tfix .mine{color:var(--ink)}
 #tReplay .msg.now{outline:3px solid var(--co);outline-offset:1px}#tReplay .chat{position:relative}
 .tform textarea{display:block;width:100%;margin-top:4px;font:16px/1.45 Inter,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--ln);background:var(--bg);color:var(--ink);resize:vertical}.tdraft{border-bottom:1px solid var(--ln);padding-bottom:10px}
-#tToday{border:1px solid var(--ln);border-radius:12px;padding:12px;margin:12px 0;background:var(--bg)}.stH{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.stH .sm{margin-left:auto}.stP{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+#tToday h2{margin:0}#tMore+h2{margin-top:22px}#tToday{border:1px solid var(--ln);border-radius:12px;padding:12px;margin:0 0 12px;background:var(--bg)}#tOpen .row{margin:0 0 12px}.stH{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.stH .sm{margin-left:auto}.stP{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
 #talk .stP .btn{width:100%;height:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;padding:8px 14px;text-align:left}.stP small{font-size:13px;font-weight:400;opacity:.85}
 .stB rect{fill:var(--co)}.stB .hit{fill:transparent}.stB svg{max-width:560px!important}.stB text{font-size:10px!important;fill:var(--mut)!important}.stT{overflow-x:auto}.stT table{border-collapse:collapse;width:100%;font-size:15px}.stT th,.stT td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--ln);font-weight:400}.stT thead th{color:var(--mut);font-size:14px}.stT tbody td{font-variant-numeric:tabular-nums}.stUp{color:var(--ok)}.stDn{color:var(--warn)}.stK{margin:4px 0 12px;padding-left:20px;line-height:1.7}
 /* talk-better.js: natural versions, kinds of mistakes */

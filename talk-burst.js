@@ -136,7 +136,7 @@ X.burst=about=>{
   const {items,runs}=saved(),n=dueIn(about),fresh=R.pool.filter(p=>!Object.hasOwn(items,p.id)).length;
   pane(`<p>Màn hình hiện một câu tiếng Việt, bạn nói ngay câu đó bằng tiếng Anh. Câu mới thì được nghe và nói theo trước, lát sau mới hỏi lại. Chỗ có dấu … điền gì cũng được.</p>
    <p><b>${esc(R.name)}</b>: ${n?`${n} câu đến hạn ôn`:'không có câu nào đến hạn'}, ${fresh?`${fresh} câu mới`:'không còn câu mới'}.${!n&&!fresh?' Vẫn luyện thêm được, lịch ôn giữ nguyên trừ câu nào nói sai.':''}</p>
-   <label class="bq-t"><input type="checkbox" id="bqType"${typing?' checked':''}> Gõ thay vì nói</label>${X.chart(runs,'Thời gian nghĩ, đã trừ lúc đọc')}`,[['Bắt đầu','go','hot'],['Quay lại','back']]);X.show('tBurst')};
+   <label class="bq-t"><input type="checkbox" id="bqType"${typing?' checked':''}> Gõ thay vì nói</label>${X.chart(runs,'Thời gian nghĩ, đã trừ lúc đọc')}`,[['Bắt đầu <kbd>Space</kbd>','go','hot'],['Quay lại','back']]);X.show('tBurst')};
 async function go(){
   X.unlock();X.stop();const r=R,k=T.tok,b=$('bqType'),{items,runs}=saved();if(b)typing=b.checked;
   Object.assign(r,{queue:plan(r.pool,items,today()),log:new Map(),think:firstThink(runs.filter(x=>x.react!=null).map(x=>x.react)),quiet:0,note:'',live:true,c:null});r.all=new Set(r.queue.map(c=>c.p.id)).size;
@@ -148,7 +148,7 @@ async function go(){
 const st=t=>{const e=$('bqSt');if(e)e.textContent=t};
 /* Draws the card. en: the English line as HTML, or '' while it is asked. */
 function view({en='',info='',btns=[],form=true}){
-  const r=R,c=r.c,left=new Set([c.p.id,...r.queue.map(x=>x.p.id)]).size;
+  const r=R,c=r.c;r.shown=en?performance.now():0;const left=new Set([c.p.id,...r.queue.map(x=>x.p.id)]).size;
   el.innerHTML=`<div class="hd"><b>${c.learn?'Câu mới: nghe rồi nói theo':'Nói bằng tiếng Anh'}</b><span>Còn ${left}/${r.all} câu</span></div>${r.note?`<p class="hint">${esc(r.note)}</p>`:''}
    <p class="line bq-vi" data-focus tabindex="-1">${esc(c.p.vi)}</p><p class="hint bq-sc">${esc(c.p.sc)}${/…/.test(c.p.en)?' · chỗ … điền gì cũng được':''}</p>
    ${en?`<p class="tans bq-en" lang="en">${en}</p>`:''}${info?`<div class="bq-in">${info}</div>`:''}<div class="tbar" id="bqBar" aria-hidden="true" hidden><i></i></div><div class="tst" id="bqSt"${en?' role="status"':''}></div>
@@ -177,7 +177,7 @@ async function follow(tries,lead=''){
 /* The Vietnamese prompt with the microphone open. again: the sound was heard but no words came, so it listens once more. */
 function prompt(again,note='Chưa nghe ra chữ nào. Nói lại nhé.'){
   const r=R,c=r.c;c.target=Math.round((readTime(c.p.vi)+r.think)*10)/10;
-  if(!again)view({btns:[...(typing?[]:[['■ Nói xong <kbd>Space</kbd>','press','rec']]),['Không nhớ','skip']]});
+  if(!again)view({btns:[...(typing?[]:[['■ Nói xong <kbd>Space</kbd>','press','rec']]),['Xem đáp án','skip']]});
   if(typing){T.state='type';st('Gõ câu này bằng tiếng Anh.');return}
   const from=again?0:performance.now(),g=c.target,bar=$('bqBar');let sound=false;T.state='listen';st(again?note:'🎙 …');
   X.hear(from,{live(x,ms,loud,left){const w=ms/1000;sound=sound||loud;if(!X.ending(bar,left)){bar.hidden=again||!!x||loud;if(!bar.hidden){bar.firstElementChild.style.width=Math.min(100,w/g*100)+'%';bar.classList.toggle('late',w>g)}}
@@ -224,7 +224,8 @@ function finish(){
    ${todo.length?`<p class="tcap">Câu cần luyện thêm</p><ul class="tph">${todo.map(a=>`<li>${say(aloud(a.p.en))}<span><b lang="en">${esc(a.p.en)}</b><br><span class="hint">${esc(a.p.vi)}<br>${why(a)}</span></span></li>`).join('')}</ul>`:'<p>Lượt này không có câu nào sai hay chậm.</p>'}
    <p class="hint">${more?`Còn ${more} câu đến hạn hoặc chưa học.`:'Hôm nay đã xong phần này.'} Câu nhanh và đúng sẽ quay lại sau 1, 3, 7, 16 ngày…, câu chậm quay lại sớm hơn.</p>`,[[more?'Làm lượt nữa':'Luyện thêm','go','hot'],['Quay lại','back']]);X.show('tBurst')}
 
-function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush();else if(T.state==='next')next()
+/* Tiếp goes on at once, also while the voice speaks or the page listens; not in the first half second, when the press was still meant for the question. */
+function press(){if(R.shown){if(performance.now()-R.shown>500)next()}else if(T.state==='listen'){if(T.hear)T.hear.finish()}
   else if(T.state==='type'&&!typing){X.unlock();const b=el.querySelector('[data-u=press]');b.innerHTML='■ Nói xong <kbd>Space</kbd>';b.className='btn rec';prompt(true,'🎙 Nói đi!')}}   // went to the text box and came back: not timed
 X.tools.push({id:'burst',label:'🔥 Bật câu',title:'Thấy câu tiếng Việt, nói ngay tiếng Anh',open:()=>X.burst(X.cat()),count:()=>dueIn(X.cat())});
 X.spaces.push(()=>{if(el.hidden||!R||!R.live)return false;press();return true});

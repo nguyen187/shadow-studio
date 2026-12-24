@@ -592,6 +592,8 @@ class Units(unittest.TestCase):
         self.assertEqual(serve.good_json('```json\n{"a": 1}\n```', s), '{"a": 1}')
         for bad in ("", "{}", "[1]", '{"a": 1', "none"):
             self.assertIsNone(serve.good_json(bad, s), bad)
+        # the model corrects itself: the last complete answer counts
+        self.assertEqual(serve.good_json('{"a": 1}\nWait, let me re-read {this}.\n```json\n{"a": {"b": 2}}\n``` {"c": 3}', s), '{"a": {"b": 2}}')
 
     def test_why_failed(self):
         for text, why in (("Please run /login", "login"), ("Claude AI usage limit reached|1", "limit"), ("5-hour limit reached ∙ resets 3pm", "limit"), ("You've hit your weekly limit", "limit"), ("API Error: 500", "API Error: 500"), ("", "failed")):

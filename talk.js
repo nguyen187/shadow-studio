@@ -5,7 +5,7 @@
    talk-logic.js. */
 {
 const {$,esc,LS,toast,compare,getMic,rec,SR,enVoice,isTalk,enterTalk,leaveTalk,setTalkHandler}=window.Studio;
-const {tStrip,tHold,tSentence,endWait,LONG,Sound,fluencySum,readHist,readOpen}=window.TalkLogic;
+const {sameSound,tStrip,tHold,tSentence,endWait,LONG,Sound,fluencySum,readHist,readOpen}=window.TalkLogic;
 const now=()=>performance.now(),X=window.Talk={};   // X: shared with talk-review.js, whose parts are all optional
 const tAll=()=>[...(X.mine?X.mine():[]),...(window.TALK_SCENARIOS||[])];
 const TLV={easy:['Use very simple words (A2 level) and short sentences of at most 10 words.',0.8],mid:['Use everyday English (B1 level).',0.95],hard:['Speak like a native speaker, with natural idioms.',1.05]};
@@ -30,14 +30,17 @@ async function tStream(messages,add,signal){
 async function tCheck(){
   const w=$('tWarn');w.hidden=false;w.textContent='Đang khởi động máy trò chuyện…';let j=null;
   try{const r=await fetch('/api/talk');if(r.ok)j=await r.json()}catch(e){}
-  if(j&&j.model){T.engine=j.engine;w.hidden=true;
+  if(j&&j.model){T.engine=j.engine;w.hidden=true;tOff(false);
     $('tEng').innerHTML=j.engine==='claude'?'Đang nói chuyện với <b>Claude</b> (qua Claude Code trên máy bạn, tính vào hạn mức của tài khoản đó).'
       :`Đang dùng model ${esc(j.model)} trên máy.`+(j.claude==='login'?' <b>Claude Code đã hết hạn đăng nhập</b>: chạy <code>claude auth login</code> trong Terminal rồi bấm lại tab này để nói chuyện với Claude.':j.claude==='missing'?' Cài Claude Code để nói chuyện với Claude.':'');
     if(j.engine==='ollama')tAsk([{role:'user',content:'Say OK.'}]).catch(()=>{});return}   // loads the model before the first real turn
   w.textContent=!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)?'Tab này chỉ chạy trên máy bạn: chạy python3 serve.py trong thư mục shadow-studio rồi mở http://localhost:8940.'
     :!j?'Server đang chạy là bản cũ hoặc đã tắt. Chạy lại python3 serve.py, sau đó tải lại trang.'
     :j.error==='no-ollama'?'Chưa cài Ollama. Cài từ ollama.com, chạy “ollama pull gemma3:4b” rồi tải lại trang.'
-    :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.'}
+    :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.';
+  w.textContent+=' Bật câu, Đổi câu và số, Bạn hỏi và Kể 3 lần không cần máy trò chuyện nên vẫn luyện được.';tOff(true)}
+/* Without a model the list of today offers only what works. */
+function tOff(x){if(!!T.off===x)return;T.off=x;if(X.onPick&&!$('tPick').hidden)X.onPick()}
 
 /* ---------- screens ---------- */
 const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat','tPattern','tAsk'];
@@ -61,7 +64,7 @@ X.level=()=>{const k=$('tLv').value,l=TLV[k]||TLV.easy;return{key:k,text:l[0],ra
 const tPick=X.pick=()=>{tStop();T.sc=null;tShow('tPick');const lv=LS.get('studio:talklv','easy');$('tLv').value=TLV[lv]?lv:'easy';$('tHide').checked=LS.get('studio:talkhide',false);
   const all=tAll(),cats=CATS.filter(c=>all.some(s=>s.cat===c[0])),chips=all.length>8&&cats.length>1;if(!chips||!cats.some(c=>c[0]===cat))cat='';
   $('tCats').hidden=!chips;$('tCats').innerHTML=[['','Tất cả'],...cats].map(c=>`<button class="btn${c[0]===cat?' on':''}" data-cat="${c[0]}" aria-pressed="${c[0]===cat}">${c[1]}</button>`).join('');
-  $('tScs').innerHTML=all.filter(s=>!cat||s.cat===cat).map(s=>{const n=tHist(s.id).length,l=tLast(s.id);return`<button class="card" data-id="${esc(s.id)}"><b>${esc(s.vi)}</b><span>${esc(s.sub||'')}${n?` · đã tập ${n} lần${l?`, phản xạ ${s1(l.react)}`:''}`:''}</span></button>`}).join('');
+  $('tScs').innerHTML=all.filter(s=>!cat||s.cat===cat).map(s=>{const n=tHist(s.id).length,l=tLast(s.id);return`<button class="card" data-id="${esc(s.id)}"><b>${esc(s.vi)}</b><span>${esc(s.sub||'')}${n?` · đã tập ${n} lần${l?`, mở miệng sau ${s1(l.react)}`:''}`:''}</span></button>`}).join('');
   const o=tOpen();$('tOpen').innerHTML=o?`<div class="row"><button class="btn hot" data-o="go">Tiếp tục cuộc trước: ${esc(o.sc.vi)}</button><button class="btn" data-o="no">Bỏ cuộc đó</button></div>`:'';
   if(X.onPick)X.onPick()};
 $('tCats').onclick=e=>{const b=e.target.closest('[data-cat]');if(b){cat=b.dataset.cat;LS.set('studio:talkcat',cat);tPick();const c=$('tCats').querySelector('.on');if(c&&e.detail===0)c.focus()}};
@@ -81,8 +84,8 @@ const tPrep=X.prep=id=>{
   tStop();const s=tAll().find(x=>x.id===id);if(!s)return tPick();X.prepId=id;const g=tGoal(id),ph=(s.phrases||[]).filter(p=>p&&p[0]);
   $('tPrep').innerHTML=`<h2>${esc(s.vi)}</h2><p class="hint">${esc(s.sub||'')}</p><p class="tcap">Bạn cần làm được</p><ol class="tgl">${s.goals.map(x=>`<li>${esc(x[0])}</li>`).join('')}</ol>`+
     (ph.length?`<p class="tcap">Câu hữu ích: nghe rồi nói theo vài lần</p><ul class="tph">${ph.map((p,i)=>`<li>${say(p[0])}${SR?`<button class="btn say" data-try="${i}" aria-label="Nói thử câu này">🎙</button>`:''}<span><b lang="en">${esc(p[0])}</b><br><span class="hint">${esc(p[1]||'')}</span><span class="ptry" role="status"></span></span></li>`).join('')}</ul>`:'')+
-    (X.chart?X.chart(tHist(id),'Phản xạ ở tình huống này'):'')+
-    `<div class="row"><button class="btn hot" data-go="0">Bắt đầu</button>${g?`<button class="btn" data-go="${g}">Nói nhanh hơn: mở miệng trong ${s1(g)}</button>`:''}<button class="btn" data-back>Tình huống khác</button>${X.prepTools?X.prepTools(s):''}</div>`;
+    (X.chart?X.chart(tHist(id),'Thời gian mở miệng ở tình huống này'):'')+
+    `<div class="row"><button class="btn hot" data-go="0">Bắt đầu <kbd>Space</kbd></button>${g?`<button class="btn" data-go="${g}">Nói nhanh hơn: mở miệng trong ${s1(g)}</button>`:''}<button class="btn" data-back>Quay lại</button>${X.prepTools?X.prepTools(s):''}</div>`;
   tShow('tPrep');if(s.mine&&X.ready)X.ready(id);
   $('tPrep').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.try)tTry(b,ph[b.dataset.try][0]);else if(b.dataset.go)tStart(id,+b.dataset.go);else if('back'in b.dataset)tPick();else if(X.onPrep)X.onPrep(b,s)}};
 
@@ -194,7 +197,7 @@ const tStart=X.start=async(id,target)=>{
   tStop();tUnlock();const s=tAll().find(x=>x.id===id),lv=$('tLv').value,L=TLV[lv]||TLV.easy;if(!s)return tPick();
   const tw=s.twists&&s.twists.length?s.twists[Math.floor(Math.random()*s.twists.length)]:'bring up an unexpected complication.';
   Object.assign(T,{sc:s,lv,rate:L[1],target:target||0,turns:[],done:s.goals.map(()=>false),touched:[],over:false,ending:false,run:T.run+1,q:Promise.resolve(),reply:null,heardAt:0,retry:null,
-    msgs:[{role:'system',content:`You are ${s.role}. You are talking to a ${s.me}, who is learning English. This is spoken conversation: stay in character and reply with one or two short sentences, then ask at most one question. Plain words only: no lists, no emoji, no stage directions. Always use correct, natural English yourself, even with simple words. ${L[0]}${lv==='hard'?` Once in the conversation, right after their second answer, or their third if it does not fit yet: ${tw} Ask nothing else in that reply. Keep every reply under 30 words, the goodbye too.`:''} Never correct or comment on their English. Do not call them sir or madam. If you do not understand, ask them to say it again. Never repeat a question you already asked: if they did not answer it, react to what they said and move on. ${s.facts?`Facts you know: ${s.facts} Do not give these facts before you are asked.`:'If you need details such as prices or times, make up simple ones and keep them the same.'}`}]});
+    msgs:[{role:'system',content:`You are ${s.role}. You are talking to a ${s.me}, who is learning English. This is spoken conversation: stay in character and reply with one or two short sentences, then ask at most one question. Plain words only: no lists, no emoji, no stage directions. Use contractions, as people do when they speak (I'm, that's, we'll). Always use correct, natural English yourself, even with simple words. ${L[0]}${lv==='hard'?` Once in the conversation, right after their second answer, or their third if it does not fit yet: ${tw} Ask nothing else in that reply. Keep every reply under 30 words, the goodbye too.`:lv==='mid'?' Keep every reply under 30 words, the goodbye too.':''} By the end of the conversation they should have done these things themselves: ${s.goals.map(g=>g[1]).join('; ')}. Never do one of these for them or offer it first: leave room for it, and when it fits, say or ask something that leads them to it. Never tell them about this list. Never correct or comment on their English. Do not call them sir or madam. If you do not understand, ask them to say it again. Never repeat a question you already asked: if they did not answer it, react to what they said and move on. ${s.facts?`Facts you know: ${s.facts} Do not give these facts before you are asked.`:'If you need details such as prices or times, make up simple ones and keep them the same.'}`}]});
   tRunView();
   const k=T.tok;tSt('wait','Cho phép micro nếu trình duyệt hỏi…');if(SR)await getMic();if(k!==T.tok)return;   // ask now, so the question never counts as reaction time
   if(s.open){const v=tVoice();T.msgs.push(v.msg={role:'assistant',content:s.open});T.skip=()=>v.stop();tPlayed(v);v.add(s.open);v.close();return}
@@ -209,7 +212,7 @@ function tListen(){
     done(x,react,fl,h){if(x)tSend(x,react,!!from,fl,h.clip);else{T.heardAt=0;tSt('idle','Chưa nghe ra chữ nào. Bấm Nói để thử lại.')}},
     closing(){tSt('wait')},fail(m){tSt('idle',m)}})}
 function tMe(turn){
-  const {said,react}=turn,m=document.createElement('div'),fx=document.createElement('div');m.className='msg me';m.innerHTML=`<span lang="en">${esc(said)}</span>`+(react!=null?`<small>mở miệng sau ${s1(react)}${T.target?react<=T.target?' ✓ đạt':' · chậm hơn mục tiêu':''}</small>`:turn.spoken?'<small>chưa đo được phản xạ</small>':'');
+  const {said,react}=turn,m=document.createElement('div'),fx=document.createElement('div');m.className='msg me';m.innerHTML=`<span lang="en">${esc(said)}</span>`+(react!=null?`<small>mở miệng sau ${s1(react)}${T.target?react<=T.target?' ✓ đạt':' · chậm hơn mục tiêu':''}</small>`:turn.spoken?'<small>chưa đo được thời gian</small>':'');
   fx.className='fix';fx.hidden=true;$('tChat').append(m,fx);tScroll();return{m,fx}}
 const tMark=t=>X.mark(t.better,t.said);
 X.mark=(better,said)=>{const r=compare(better,said);return r.rw.map((w,i)=>r.st[i]==='ok'?esc(w):`<b>${esc(w)}</b>`).join(' ')};   // the corrected sentence with the changed words marked
@@ -270,7 +273,7 @@ async function tJudge(run,...turns){
   if(T.engine!=='claude'){   // the local model reads one line at a time
     try{for(const t of turns){const left=open.filter(i=>!T.done[i]&&!T.touched[i]);if(!left.length)break;const hit=await tLocalJudge(s.goals,left,t.said,tAsk);if(run!==T.run)return;hit.forEach(i=>{if(!T.touched[i])T.done[i]=true})}tGoals();tSave()}catch(e){}return}
   const props={};open.forEach(i=>props['g'+i]={type:'boolean'});
-  try{const j=JSON.parse(await tAsk([{role:'system',content:`These are all the lines one speaker (a ${s.me}) said, in broken English. For each goal answer true only if one of these lines clearly does it, otherwise false.\n`+open.map(i=>`g${i}: the speaker ${s.goals[i][1]}`).join('\n')},{role:'user',content:T.turns.map(t=>'- '+t.said).join('\n')}],{temperature:0,format:{type:'object',properties:props,required:Object.keys(props)}}));
+  try{const j=JSON.parse(await tAsk([{role:'system',content:`These are all the lines one speaker (a ${s.me}) said, in broken English. For each goal answer true only if one of these lines clearly does it, otherwise false. “You” in these lines means ${s.role.split(',')[0]}.\n`+open.map(i=>`g${i}: the speaker ${s.goals[i][1]}`).join('\n')},{role:'user',content:T.turns.map(t=>'- '+t.said).join('\n')}],{temperature:0,format:{type:'object',properties:props,required:Object.keys(props)}}));
     if(run!==T.run)return;if(T.engine!=='claude')return tJudge(run,...turns);   // Claude failed and the local model answered: ask it in its own way
     open.forEach(i=>{if(j['g'+i]===true&&!T.touched[i])T.done[i]=true});tGoals();tSave()}catch(e){}}
 const TFIX=[["I'd like a table for two please","I'd like a table for two please"],["she don't like coffee","She doesn't like coffee."],["yes tomorrow is fine","yes tomorrow is fine"],["I work here since three year","I have worked here for three years."],["two nights from friday","two nights from friday"]];
@@ -281,7 +284,7 @@ async function tFix(turn,el,run){
     const j=JSON.parse(await tAsk([{role:'system',content:X.fixRules+' Never answer the sentence.'+(cl?' '+X.fixWhy:'')},
       ...TFIX.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({better:b})}]),{role:'user',content:turn.said}],F));
     const by=T.engine==='claude';turn.checked=true;let b=String(j.better||'').trim();if(!by&&b&&!tSafe(turn.said,b))b='';   // the local model sometimes rewrites instead of correcting
-    const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)){if(run===T.run)tSave();return}
+    const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)||turn.fl&&sameSound(b,turn.said)){if(run===T.run)tSave();return}
     turn.better=b;turn.why=by?String(j.why||''):'';turn.vi=by?String(j.vi||''):'';turn.type=by&&X.bt?X.bt.type(j.type):'';   // the small local model explains grammar wrongly too often
     if(X.keep)X.keep(turn,T.sc);
     if(run!==T.run)return;
@@ -306,9 +309,9 @@ async function tFinish(){
   const at=Date.now();if(X.keepTalk)X.keepTalk({at,sc:s,rate:T.rate,msgs:T.msgs,turns:T.turns});
   const next=tGoal(s.id),D=$('tDone');
   D.innerHTML=`<h2>${esc(s.vi)}: ${done}/${s.goals.length} mục tiêu</h2><div class="tsum"><div><b>${avg!=null?s1(avg):'–'}</b>trung bình trước khi mở miệng${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div>${T.target&&rs.length?`<div><b>${hit}/${rs.length}</b>lượt kịp ${s1(T.target)}</div>`:''}${fl&&fl.wpm?`<div><b>${fl.wpm}</b>từ mỗi phút khi đang nói</div>`:''}${fl?`<div><b>${fl.pauses}</b>lần ngừng hơn 1 giây giữa câu${fl.pauses?` (lâu nhất ${s1(fl.longest/1000)})`:''}</div>`:''}<div><b>${T.turns.length}</b>lượt nói${fl&&fl.turns<spoken?` (đo được tốc độ ở ${fl.turns})`:''}</div><div><b>${bad.length}</b>câu nên sửa</div></div>`+
-   (X.chart?X.chart(tHist(s.id),'Phản xạ ở tình huống này'):'')+
+   (X.chart?X.chart(tHist(s.id),'Thời gian mở miệng ở tình huống này'):'')+
    (bad.length?`<p style="margin:14px 0 0"><b>Nghe rồi nói lại từng câu cho trơn miệng:</b></p><ol class="tfix">${bad.map(t=>`<li><span lang="en">${tMark(t)}</span> ${say(t.better)}<br><span class="hint">Bạn nói: ${esc(t.said)}${t.why?` · ${esc(t.why)}`:''}</span></li>`).join('')}</ol>`:'')+(X.bt?'<div id="btNat"></div>':'')+
-   `<p class="hint">${T.engine==='claude'?'Câu sửa do Claude viết.':'Câu sửa do model nhỏ chạy trên máy bạn viết, đôi khi bỏ sót lỗi hoặc sửa sai.'} Máy cũng có thể nghe nhầm lời bạn.</p><div class="row">${next?`<button class="btn hot" data-a="fast">Nói lại nhanh hơn (trong ${s1(next)})</button>`:''}<button class="btn${next?'':' hot'}" data-a="again">Nói lại tình huống này</button>${X.replay?'<button class="btn" data-a="replay">🔁 Nghe lại cả cuộc</button>':''}${X.redo?'<button class="btn" data-a="redo">🔄 Diễn lại</button>':''}${bad.length&&X.drill?'<button class="btn" data-a="drill">Luyện câu sai</button>':''}<button class="btn" data-a="other">Tình huống khác</button></div>`;
+   `<p class="hint">${T.engine==='claude'?'Câu sửa do Claude viết.':'Câu sửa do model nhỏ chạy trên máy bạn viết, đôi khi bỏ sót lỗi hoặc sửa sai.'} Máy cũng có thể nghe nhầm lời bạn.</p><div class="row">${next?`<button class="btn hot" data-a="fast">Nói lại nhanh hơn (trong ${s1(next)})</button>`:''}<button class="btn${next?'':' hot'}" data-a="again">Nói lại tình huống này</button>${X.replay?'<button class="btn" data-a="replay">🔁 Nghe lại cả cuộc</button>':''}${X.redo?'<button class="btn" data-a="redo">🔄 Diễn lại</button>':''}${bad.length&&X.drill?'<button class="btn" data-a="drill">Luyện câu sai</button>':''}<button class="btn" data-a="other">Quay lại</button></div>`;
   T.sc=null;tShow('tDone');
   D.onclick=e=>{const a=(e.target.closest('[data-a]')||{dataset:{}}).dataset.a;if(a==='fast')tStart(s.id,next);else if(a==='again')tStart(s.id);else if(a==='other')tPick();else if(a==='replay')X.replay(at,()=>tShow('tDone'));else if(a==='redo')X.redo(at,()=>tShow('tDone'));else if(a==='drill')X.drill(bad.map(t=>t.better))};
   if(X.bt)X.bt.natural($('btNat'),{msgs:T.msgs,turns:T.turns,sc:s});
@@ -321,5 +324,6 @@ document.addEventListener('keydown',e=>{
   if(!isTalk()||e.metaKey||e.ctrlKey||e.altKey||e.key!==' ')return;
   if(/^(TEXTAREA|SELECT|BUTTON|INPUT|SUMMARY)$/.test(e.target.tagName))return;
   if(e.repeat){e.preventDefault();return}
-  if(!$('tRun').hidden){e.preventDefault();$('tMic').click()}else if(X.spaces.some(f=>f()))e.preventDefault()});
+  if(!$('tRun').hidden){e.preventDefault();$('tMic').click()}else if(X.spaces.some(f=>f()))e.preventDefault();
+  else{const b=[...document.querySelectorAll('#talk .btn.hot')].find(b=>b.getClientRects().length&&/^Bắt đầu/.test(b.textContent));if(b){e.preventDefault();b.click()}}});
 }

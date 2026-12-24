@@ -32,6 +32,11 @@ must(shown<150&&heard>=170,'reaction starts at the cue ('+Math.round(shown)+' ms
 Fake.say=[];Talk.pattern();await K.press('#tPattern','Đổi câu');await K.press('#tPattern','Bắt đầu');await K.until(()=>T.state==='listen','the cue');K.$('ptTxt').focus();must(T.state==='type'&&!T.hear,'text box stops the microphone');
 await wk('click',{sel:'#tPattern [data-u=press]'});await K.until(()=>T.state==='listen'&&T.hear,'the microphone again');done.push('and back');Talk.stop();await K.nap(300);
 
+/* one press on Tiếp goes on, while the voice speaks or the page listens; Space also starts a round */
+for(const [open,pane,line] of [[()=>Talk.burst(''),'tBurst','.bq-vi'],[()=>{Talk.pattern();return K.press('#tPattern','Đổi câu')},'tPattern','.line']]){Fake.say=[];await open();await K.nap(100);await wk('key',{key:'Space'});await K.until(()=>K.$(pane).querySelector(line)&&T.state,'the round of '+pane);
+  if(pane==='tPattern'){await K.press('#tPattern','Xem đáp án')}await K.until(()=>K.btn('#'+pane,'Tiếp'),'the answer');const was=K.$(pane).querySelector(line).textContent;await wk('key',{key:'Space'});must(K.$(pane).querySelector(line).textContent===was,pane+': a second press at once is ignored');
+  await K.nap(550);if(!/speak|listen/.test(T.state))throw new Error('state '+T.state);await wk('key',{key:'Space'});must(K.$(pane).querySelector(line).textContent!==was,pane+': one press goes on');Talk.stop();await K.nap(300)}
+
 /* Bạn hỏi: a wrong form, two questions at once, one that must be asked again, then the check */
 Fake.say=['how much it costs per night','what time is breakfast','yes','what time is check in and what time is check out','do you have parking','how far is it from the airport'];
 Talk.askHome();await K.press('#tAsk','Hỏi phòng khách sạn');wide();await K.press('#tAsk','Bắt đầu');const ak=()=>K.$('tAsk').innerText;

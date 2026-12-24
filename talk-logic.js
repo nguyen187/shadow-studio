@@ -64,6 +64,9 @@ function schedule({box,due},ok,again,day){if(!ok)return{box:0,due:day};if(due>da
 
 /* ---------- reflex drill ---------- */
 const plain=t=>String(t).toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim(),parse=x=>{if(typeof x!=='string')return x;try{return JSON.parse(x)}catch(e){return null}};
+/* Both sentences sound the same: the spelling was chosen by the recognition, not by the speaker ("near hear"). */
+const SOUND=[['to','too','two'],['here','hear'],['their','there',"they're"],['your',"you're"],['know','no'],['write','right'],['where','wear'],['weather','whether'],['buy','by','bye'],['for','four'],['our','hour'],['which','witch'],['piece','peace'],['see','sea'],['would','wood'],['new','knew'],['whole','hole'],['weak','week'],['sun','son'],['meet','meat'],['its',"it's"]];
+const sameSound=(a,b)=>{const x=plain(a).split(' '),y=plain(b).split(' ');return x.length===y.length&&x.every((w,i)=>w===y[i]||SOUND.some(g=>g.includes(w)&&g.includes(y[i])))};
 /* The model's questions, cleaned: no empty, repeated or overlong ones. null when fewer than 5 are usable. */
 function questionList(raw,max=8){const j=parse(raw),seen=new Set(),out=[];for(const x of j&&Array.isArray(j.questions)?j.questions:[]){
     if(typeof x!=='string')continue;const q=x.replace(/^\s*(\d+[.)]|[-•*])\s*/,'').replace(/\s+/g,' ').trim(),p=plain(q);if(!p||q.length>140||seen.has(p))continue;seen.add(p);out.push(/[?!.]$/.test(q)?q:q+'?')}
@@ -115,6 +118,6 @@ function talkLines(msgs,turns){const out=[];let i=0;for(const m of msgs){
   else if(m.role==='user'&&turns[i]){const t=turns[i++],c=t.clip;out.push({me:true,text:t.said,react:t.react??null,better:t.better||'',clip:obj(c)&&word(c.id)&&num(c.from)&&num(c.to)?{id:c.id,from:c.from,to:c.to}:null,...(obj(t.fl)?{fl:t.fl}:{})})}}
   return out}
 
-const L={pairs,draftMine,clipRange,talkLines,readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
+const L={sameSound,pairs,draftMine,clipRange,talkLines,readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};
 if(typeof window!=='undefined')window.TalkLogic=L;else module.exports=L;
 }

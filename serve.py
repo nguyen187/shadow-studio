@@ -404,13 +404,23 @@ def run_ollama(body, turn, out):
 # ---------- the answer ----------
 def good_json(text, schema):
     """The JSON in the text, or None when there is none or a required key is missing."""
-    for t in (text, *re.findall(r"\{.*\}", text, re.S)):
+    def fits(j):
+        return not isinstance(schema, dict) or schema.get("type") != "object" or isinstance(j, dict) and all(k in j for k in schema.get("required") or ())
+    try:
+        return text if fits(json.loads(text)) else None
+    except ValueError:
+        pass
+    good, i, scan = None, text.find("{"), json.JSONDecoder()
+    while i >= 0:
         try:
-            j = json.loads(t)
+            j, end = scan.raw_decode(text, i)
         except ValueError:
-            continue
-        if not isinstance(schema, dict) or schema.get("type") != "object" or isinstance(j, dict) and all(k in j for k in schema.get("required") or ()):
-            return t
+            end = i + 1
+        else:
+            if fits(j):
+                good = text[i:end]   # the last one counts: the model sometimes writes "Wait, let me re-read" and corrects itself
+        i = text.find("{", end)
+    return good
 
 
 def answer(ask, messages, gone=lambda: False, out=None):

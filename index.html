@@ -132,12 +132,13 @@ kbd{font:12px Inter,sans-serif;border:1px solid var(--ln);border-bottom-width:2p
     <div id="talk" hidden>
       <div class="micwarn" id="tWarn" hidden></div>
       <div id="tPick">
+        <div id="tOpen"></div>
+        <div id="tToday"><div class="stH"><h2>Hôm nay</h2><span class="hint" id="stInfo"></span><button class="btn sm" data-st="page" hidden>Xem tiến bộ</button></div><ol class="stP" id="stPlan"></ol></div>
+        <div id="tMore"></div>
         <h2>Chọn tình huống</h2>
-        <p class="hint" style="margin:6px 0">Máy đóng vai người đối diện và nói trước. Bạn đáp ngay bằng tiếng Anh để hoàn thành các mục tiêu. App đo bạn mất bao lâu mới mở miệng.</p>
+        <p class="hint" style="margin:6px 0">Máy đóng vai người đối diện và nói trước, bạn đáp ngay bằng tiếng Anh. App đo bạn mất bao lâu mới mở miệng.</p>
         <div class="row"><span class="hint">Độ khó</span> <select id="tLv" class="reps" style="margin:0" aria-label="Độ khó"><option value="easy">Dễ</option><option value="mid">Vừa</option><option value="hard">Khó</option></select>
           <label class="hint"><input type="checkbox" id="tHide"> Che chữ của máy, chỉ nghe</label></div>
-        <div id="tOpen"></div>
-        <div id="tMore"></div>
         <div class="tcats" id="tCats" role="group" aria-label="Lọc tình huống" hidden></div>
         <div class="tsc" id="tScs"></div>
         <p class="hint" id="tEng" style="margin:0"></p>

@@ -80,5 +80,5 @@ pane().addEventListener('click',async e=>{const b=e.target.closest('button');if(
     try{await DB('talks','readwrite',s=>s.delete(t.at));await dropClips(clipIds(t))}catch(x){toast('Không xoá được.')}list()}});
 X.spaces.push(()=>{if(pane().hidden||!R)return false;R.on?halt():play(R.i);return true});
 /* The button on the first screen, once there is something to hear. */
-const pick=X.onPick;X.onPick=()=>{if(pick)pick();talks().then(l=>{const m=$('tMore');if(!l.length||m.querySelector('[data-talks]'))return;const b=document.createElement('button');b.className='btn';b.dataset.talks='';b.textContent=`🔁 Nghe lại cuộc đã nói (${l.length})`;b.onclick=e=>{e.stopPropagation();list()};(m.querySelector('[data-g=review] .row')||m).append(b)})};
+const pick=X.onPick;X.onPick=()=>{if(pick)pick();talks().then(l=>{const m=$('tMore');if(!l.length||m.querySelector('[data-talks]'))return;const b=document.createElement('button');b.className='btn';b.dataset.talks='';b.textContent=`🔁 Nghe lại cuộc đã nói`;b.onclick=e=>{e.stopPropagation();list()};(m.querySelector('[data-g=review] .row')||m).append(b)})};
 }
