@@ -40,7 +40,7 @@ async function tCheck(){
     :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.'}
 
 /* ---------- screens ---------- */
-const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat','tPattern'];
+const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat','tPattern','tAsk'];
 const tShow=X.show=id=>{for(const p of PANES)if($(p))$(p).hidden=p!==id;const f=$(id).querySelector('h2,[data-focus]');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}
   if($('talk').getBoundingClientRect().top<0)$('talk').scrollIntoView({block:'start'})};
 /* Leaving in the middle: a sentence that has no answer yet goes back into the box, with its reaction time (T.retry). */

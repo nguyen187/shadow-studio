@@ -4,7 +4,7 @@ const T=Talk.T,done=[],must=(ok,what)=>{if(!ok)throw new Error('wrong: '+what);d
 const at=(pane,what=pane)=>K.until(()=>K.pane()===pane&&K.$(pane).innerText.trim().length>20,what).then(()=>done.push('pane '+what));
 const wide=()=>{if(document.documentElement.scrollWidth>innerWidth)throw new Error('wider than the window: '+K.pane())};
 await wk('look',{w:375,h:812});await K.open();await at('tPick');wide();
-for(const [text,pane] of [['Hỏi nhanh','tFast'],['Bật câu','tBurst'],['Kể 3 lần','tRetell'],['Đổi câu và số','tPattern'],['Tự viết','tMine'],['Kiểm tra micro','tMicro']]){await K.press('#tMore',text);await at(pane);wide();Talk.pick();await at('tPick','tPick again')}
+for(const [text,pane] of [['Hỏi nhanh','tFast'],['Bật câu','tBurst'],['Kể 3 lần','tRetell'],['Đổi câu và số','tPattern'],['Bạn hỏi','tAsk'],['Tự viết','tMine'],['Kiểm tra micro','tMicro']]){await K.press('#tMore',text);await at(pane);wide();Talk.pick();await at('tPick','tPick again')}
 Talk.openBook();await at('tBook');wide();Talk.pick();
 
 /* one conversation */
@@ -31,6 +31,15 @@ must(shown<150&&heard>=170,'reaction starts at the cue ('+Math.round(shown)+' ms
 /* Đổi câu: to the text box and back to the microphone */
 Fake.say=[];Talk.pattern();await K.press('#tPattern','Đổi câu');await K.press('#tPattern','Bắt đầu');await K.until(()=>T.state==='listen','the cue');K.$('ptTxt').focus();must(T.state==='type'&&!T.hear,'text box stops the microphone');
 await wk('click',{sel:'#tPattern [data-u=press]'});await K.until(()=>T.state==='listen'&&T.hear,'the microphone again');done.push('and back');Talk.stop();await K.nap(300);
+
+/* Bạn hỏi: a wrong form, two questions at once, one that must be asked again, then the check */
+Fake.say=['how much it costs per night','what time is breakfast','yes','what time is check in and what time is check out','do you have parking','how far is it from the airport'];
+Talk.askHome();await K.press('#tAsk','Hỏi phòng khách sạn');wide();await K.press('#tAsk','Bắt đầu');const ak=()=>K.$('tAsk').innerText;
+await K.until(()=>/Đã hỏi 1\/6/.test(ak()),'the first question');must(!/a night/.test(ak()),'the answer is not written');wide();
+await K.until(()=>T.state==='next','all six asked',60000);must(/Đã hỏi 6\/6/.test(ak()),'six facts from six turns');await wk('key',{key:'Space'});await K.until(()=>K.$('akQuiz'),'the check');wide();
+document.querySelectorAll('#akQuiz input:not([type=radio])').forEach(x=>x.value='1');document.querySelectorAll('#akQuiz fieldset input[value^=C]').forEach(x=>x.checked=true);await K.press('#akQuiz','Chấm');await K.until(()=>/6\/6/.test(ak()),'the result');wide();
+must(/Sai cấu trúc/.test(ak())&&/a night/.test(ak()),'form and answers shown');must(Talk.T.state==='','nothing runs after the check');
+const run=JSON.parse(localStorage.getItem('studio:talkask')).runs[0];must(run.asked===6&&run.bad===1&&run.react>0.2&&run.react<1.5,'round saved, reaction '+run.react);
 
 /* the same conversation once more, then the pages that need saved data */
 if(Talk.redo){Talk.show('tReplay');await K.press('#tReplay','Diễn lại');await at('tRedo');wide()}

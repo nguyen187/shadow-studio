@@ -9,3 +9,4 @@ test('next talk: unfinished first, but not twice on one day, then new, then olde
   assert.equal(S.nextTalk(l,{},t).s.id,'a');assert.equal(S.nextTalk(l,{a:[{at:at(49),done:1}]},t).s.id,'a');assert.equal(S.nextTalk(l,{a:[{at:at(50),done:1}]},t).s.id,'b');
   assert.equal(S.nextTalk(l,{a:[{at:at(40),done:3}],b:[{at:at(30),done:3}],c:[{at:at(45),done:3}]},t).s.id,'b');assert.equal(S.nextTalk([],{},t),null)});
 test('reflex exercises take turns',()=>{const k=['burst','fast','retell'],o=x=>({[x]:90});assert.equal(S.nextReflex(k,{10:o('burst'),11:o('fast')},12),'retell');assert.equal(S.nextReflex(k,{9:o('retell'),10:o('burst'),11:o('fast')},12),'retell');assert.ok(k.includes(S.nextReflex(k,{},12)));assert.equal(S.nextReflex([],{},12),undefined)});
+test('Bạn hỏi counts as practice',()=>eq(S.readDays({20000:{ask:70}}),{20000:{ask:70}}));

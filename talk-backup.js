@@ -14,12 +14,12 @@ const len=x=>Array.isArray(x)?x.length:obj(x)?Object.keys(x).length:0,list=x=>Ar
 /* data = {key: text}, as in localStorage -> counts to show. Zeros are left out. */
 function sum(data){
   const v=k=>json(data['studio:'+k]),n={fix:list(v('talkfix')).length,mine:list(v('talkmine')).length,words:list(v('talkwords')).length,talks:0,min:0,drills:0,scored:0,videos:0,other:0};
-  const h=v('talkhist'),d=v('talkday'),b=v('talkburst'),p=v('talkpattern'),round=x=>obj(x)?Math.max(list(x.runs).length,len(x.items)?1:0):0;   // its chosen group is saved before any practice
+  const h=v('talkhist'),d=v('talkday'),b=v('talkburst'),p=v('talkpattern'),a=v('talkask'),round=x=>obj(x)?Math.max(list(x.runs).length,len(x.items)?1:0):0;   // its chosen group is saved before any practice
   if(obj(h))for(const k in h)n.talks+=list(h[k]).length;
   if(obj(d))for(const k in d)if(obj(d[k]))for(const x of Object.values(d[k]))if(x>0&&x<=86400)n.min+=x/60;
-  n.min=n.min>0?Math.max(1,Math.round(n.min)):0;n.drills=list(v('talkfast')).length+list(v('talkretell')).length+round(b)+round(p);
+  n.min=n.min>0?Math.max(1,Math.round(n.min)):0;n.drills=list(v('talkfast')).length+list(v('talkretell')).length+round(b)+round(p)+round(a);
   for(const k in data){if(k.startsWith('studio2:')){const x=json(data[k]);if(!obj(x))continue;if(x.raw)n.videos++;if(len(x.d)||len(x.s))n.scored++}
-    else if(/^studio:talk/.test(k)&&!SETTINGS.test(k)&&!/^studio:talk(fix|mine|words|hist|day|burst|pattern|fast|retell)$/.test(k)&&len(json(data[k])))n.other++}
+    else if(/^studio:talk/.test(k)&&!SETTINGS.test(k)&&!/^studio:talk(fix|mine|words|hist|day|burst|pattern|ask|fast|retell)$/.test(k)&&len(json(data[k])))n.other++}
   return Object.fromEntries(Object.entries(n).filter(x=>x[1]>0))}
 /* Has the learner practised? A video that was only opened does not count: the app opens one by itself. */
 const practised=s=>obj(s)&&Object.keys(s).some(k=>k!=='videos'&&s[k]>0),worth=s=>practised(s)||!!s&&s.videos>0;
