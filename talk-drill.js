@@ -3,7 +3,7 @@
 {
 const {$,esc,LS,toast,compare}=window.Studio,X=window.Talk,{T,s1,say}=X,{questionList,pickFixes,nextTarget,startTarget,readRuns,readHist}=window.TalkLogic;
 const runs=()=>readRuns(LS.get('studio:talkfast',[])),COUNT=8,GIVEUP=12000,TITLE='<h2>Hỏi nhanh đáp nhanh</h2>';
-const THEMES={daily:'everyday life at home, shopping, food and health',travel:'travel and holidays',work:'work and colleagues',interview:'job interviews',social:'friends, hobbies and small talk'};
+const THEMES={daily:'everyday life at home, shopping, food and health',travel:'travel and holidays',work:'work and colleagues',interview:'what an interviewer asks a candidate in a job interview (their work or studies, strengths, experience, plans), not questions about interviews',social:'friends, hobbies and small talk'};
 let R=null;   // the running drill: {about, theme, qs, i, target, log}
 const pane=(html,btns)=>{$('tFast').innerHTML=TITLE+html+(btns?`<div class="row">${btns.map(([t,a,c])=>`<button class="btn${c?' '+c:''}" data-f="${a}">${t}</button>`).join('')}</div>`:'');
   if(!$('tFast').hidden&&document.activeElement===document.body){const h=$('tFast').querySelector('h2');h.tabIndex=-1;h.focus({preventScroll:true})}};   // the button that had the focus is gone
@@ -41,7 +41,7 @@ async function finish(note=''){
   const said=A.filter(a=>a.said);if(!said.length){draw('Chưa có câu trả lời nào.');X.show('tFast');return}
   draw('Đang xem lại các câu trả lời…');X.show('tFast');let msg;
   try{let cl=T.engine==='claude';const S={type:'string'},item={n:{type:'integer'},better:S,...(cl?{why:S,vi:S,type:S}:{})};
-    const raw=await X.ask([{role:'system',content:X.fixRules+' Each numbered line has a question and the learner\'s answer. Correct only the answers, never the questions. Return one item for every line, with its number n.'+(cl?' '+X.fixWhy:'')},{role:'user',content:said.map((a,i)=>`${i+1}. Question: ${a.q} Answer: ${a.said}`).join('\n')}],
+    const raw=await X.ask([{role:'system',content:X.fixRules+' Each numbered line has a question and the learner\'s answer. Correct only the answers, never the questions. Return one item for every line, with its number n. In why name only what was changed, and never call a word missing that the learner did say.'+(cl?' '+X.fixWhy:'')},{role:'user',content:said.map((a,i)=>`${i+1}. Question: ${a.q} Answer: ${a.said}`).join('\n')}],
       {temperature:0,careful:true,format:{type:'object',properties:{answers:{type:'array',items:{type:'object',properties:item,required:Object.keys(item)},minItems:said.length,maxItems:said.length}},required:['answers']}});
     const {fixes,missing}=pickFixes(raw,said.map(a=>a.said),compare);cl=T.engine==='claude';   // who really answered
     if(!cl)fixes.forEach((f,i)=>{if(f)fixes[i]=tSafe(said[i].said,f.better)?{better:f.better,why:'',vi:''}:null});

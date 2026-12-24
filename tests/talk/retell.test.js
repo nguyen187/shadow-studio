@@ -57,3 +57,9 @@ test('messages do not offer typing',()=>{const src=fs.readFileSync(path.join(ROO
 test('topics and times',()=>{assert.equal(new Set(TOPICS.map(t=>t.id)).size,TOPICS.length);
   for(const t of TOPICS){assert.ok(t.vi&&t.group&&/^[A-Z][\x20-\x7e]+[.?]$/.test(t.en),t.id);assert.ok(t.qs.length>=3&&t.qs.length<=4&&t.qs.every(q=>/^[A-Z][\x20-\x7e]+\?$/.test(q)),t.id)}
   for(const s of Object.values(SETS))assert.ok(s[0]>s[1]&&s[1]>s[2])});
+
+test('a word that only sounds like the right one is not a mistake',()=>{
+  const {sameSound,pickFixes}=require(path.join(ROOT,'talk-logic.js')),raw={fixes:[{said:'the whether is hot',better:'The weather is hot.',why:'',vi:''},{said:'he go home',better:'He goes home.',why:'',vi:''}],phrases:[]};
+  eq(readFeedback(raw,'the whether is hot and he go home',compare,sameSound).fixes.map(x=>x.better),['He goes home.']);
+  const r=pickFixes({answers:[{n:1,better:'pho with beef'},{n:2,better:'I went there.'}]},['foe with beef','I go there'],compare);
+  assert.equal(r.fixes[0],null);assert.equal(r.fixes[1].better,'I went there.');assert.equal(r.missing,0)});

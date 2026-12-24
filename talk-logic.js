@@ -65,7 +65,7 @@ function schedule({box,due},ok,again,day){if(!ok)return{box:0,due:day};if(due>da
 /* ---------- reflex drill ---------- */
 const plain=t=>String(t).toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim(),parse=x=>{if(typeof x!=='string')return x;try{return JSON.parse(x)}catch(e){return null}};
 /* Both sentences sound the same: the spelling was chosen by the recognition, not by the speaker ("near hear"). */
-const SOUND=[['to','too','two'],['here','hear'],['their','there',"they're"],['your',"you're"],['know','no'],['write','right'],['where','wear'],['weather','whether'],['buy','by','bye'],['for','four'],['our','hour'],['which','witch'],['piece','peace'],['see','sea'],['would','wood'],['new','knew'],['whole','hole'],['weak','week'],['sun','son'],['meet','meat'],['its',"it's"]];
+const SOUND=[['to','too','two'],['here','hear'],['their','there',"they're"],['your',"you're"],['know','no'],['write','right'],['where','wear'],['weather','whether'],['buy','by','bye'],['for','four'],['our','hour'],['which','witch'],['piece','peace'],['see','sea'],['would','wood'],['new','knew'],['whole','hole'],['weak','week'],['sun','son'],['meet','meat'],['its',"it's"],['pho','foe']];
 const sameSound=(a,b)=>{const x=plain(a).split(' '),y=plain(b).split(' ');return x.length===y.length&&x.every((w,i)=>w===y[i]||SOUND.some(g=>g.includes(w)&&g.includes(y[i])))};
 /* The model's questions, cleaned: no empty, repeated or overlong ones. null when fewer than 5 are usable. */
 function questionList(raw,max=8){const j=parse(raw),seen=new Set(),out=[];for(const x of j&&Array.isArray(j.questions)?j.questions:[]){
@@ -78,7 +78,7 @@ function pickFixes(raw,said,compare){
   for(const x of list)if(x&&Number.isInteger(x.n)&&typeof x.better==='string'&&plain(x.better))by.set(x.n,by.has(x.n)?null:x);
   const alike=(b,w)=>{const s=new Set(plain(b).split(' '));let n=0;for(const x of s)if(w.has(x))n++;return n/Math.max(1,s.size+w.size-n)};let missing=0;
   const fixes=said.map((s,i)=>{const x=by.get(i+1),a=x?alike(x.better,W[i]):0;if(!x||a<0.2||W.some((w,k)=>k!==i&&alike(x.better,w)>a)){missing++;return null}
-    const r=compare(x.better,s);return r.score===100&&!r.extra?null:{better:x.better.trim(),why:String(x.why||'').trim(),vi:String(x.vi||'').trim(),...(x.type?{type:String(x.type).trim()}:{})}});
+    const r=compare(x.better,s);return r.score===100&&!r.extra||sameSound(x.better,s)?null:{better:x.better.trim(),why:String(x.why||'').trim(),vi:String(x.vi||'').trim(),...(x.type?{type:String(x.type).trim()}:{})}});
   return{fixes,missing}}
 const LOW=1,HIGH=6,tenth=x=>Math.round(Math.min(HIGH,Math.max(LOW,x))*10)/10;
 /* Seconds allowed for the next answer: about 8% less after an answer in time, 10% more after a slow one. react null: not measured. */
