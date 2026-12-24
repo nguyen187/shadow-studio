@@ -19,6 +19,13 @@ await K.nap(550);await wk('key',{key:'Space'});await listening();Fake.delay=5000
 Talk.roundHome();Fake.say=[];await K.press('#tRound','Bắt đầu');await listening();Fake.fail='talk';K.$('rnTxt').value='it is small';target=word();await K.press('#rnForm','Gửi');await K.until(()=>T.state==='retry','the failure');wide();Fake.fail='';await wk('key',{key:'Space'});await K.until(()=>/✓ Người kia hiểu/.test(rn()),'the second try');
 for(let i=0;i<9&&!/từ người kia hiểu/.test(rn());i++){await K.nap(550);await wk('key',{key:'Space'});await K.until(()=>T.state==='listen'||/từ người kia hiểu/.test(rn()),'the next word');if(T.state==='listen')await K.press('#tRound','Xem đáp án')}
 wide();must(/1\/5/.test(rn()),'end of the round');const rs=JSON.parse(localStorage.getItem('studio:talkround'));must(rs.runs.length===1&&rs.runs[0].ok===1&&Object.values(rs.items).some(x=>x.due!=null),'round saved, words due');
+/* a guess the app does not know as another name: the learner accepts it, and the miss is taken back */
+localStorage.removeItem('studio:talkround');Fake.say=[];Fake.guess=()=>({guesses:['zebra'],say:'Is it a zebra?'});Talk.roundHome();await K.press('#tRound','Bắt đầu');await listening();target=word();K.$('rnTxt').value='it is a thing';await K.press('#rnForm','Gửi');await K.until(()=>/Is it a zebra/.test(rn())&&/type|listen/.test(T.state),'the wrong guess');
+const item=()=>JSON.parse(localStorage.getItem('studio:talkround')).items[target.id],left=()=>/Còn (\d)/.exec(rn())[1];await K.press('#tRound','Xem đáp án');must(item().due!=null&&left()==='5','a miss comes back');wide();await K.press('#tRound','Tính là đúng');must(item().due==null&&left()==='4'&&/Đã tính là đúng/.test(rn()),'accepted: it does not');wide();Talk.pick();
+/* noise without words: it stops listening by itself */
+const hear=Talk.hear;let heard=0;Talk.hear=async(f,o)=>{heard++;await K.nap(20);if(T.state!=='listen')return;o.live('',100,true,1);o.closing();o.done('',null)};Talk.roundHome();await K.press('#tRound','Bắt đầu');await K.until(()=>/tạm dừng/.test(rn()),'the pause');must(heard<6,'noise does not keep the microphone open');Talk.hear=hear;Talk.pick();
+/* nothing listens for a minute: the microphone is let go */
+const mic=Studio.rec;must(!!mic.stream,'the microphone is kept between turns');mic.usedAt=T.micAt=0;await K.until(()=>!mic.stream,'the microphone let go',9000);done.push('microphone let go');
 Fake.engine='ollama';await Talk.engine();Talk.roundHome();must(/cần Claude/.test(rn())&&!/Bắt đầu/.test(rn()),'without Claude it says so');Talk.pick();must(!/Nói vòng/.test(K.$('tToday').innerText),'and today leaves it out');Fake.engine='claude';await Talk.engine();
 
 must(!Talk.T.state||Talk.T.state==='idle','nothing runs at the end');

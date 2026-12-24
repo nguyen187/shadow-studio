@@ -60,7 +60,7 @@ people:[[
  w('lính cứu hỏa','','firefighter','fireman|firewoman|firemen','','When a house is burning, this person comes in a big red truck and puts water on it.'),
  w('nha sĩ','','dentist','','dental','It\'s a doctor who looks after your teeth.'),
  w('khách du lịch','','tourist','traveler|traveller','tour|tourism','It\'s a person who visits another country on vacation and takes a lot of photos.'),
- w('cặp song sinh','','twins','','','They are two children who were born on the same day to the same mother. They often look the same.'),
+ w('cặp song sinh','','twins','identical twins','','They are two children who were born on the same day to the same mother. They often look the same.'),
  w('sếp','','boss','~manager|~supervisor|~employer','','This person is above you at work and tells you what to do.')],[
  w('thợ sửa ống nước','','plumber','','plumbing','You call this person when water is leaking in your kitchen or your toilet doesn\'t work.'),
  w('phiên dịch viên','','interpreter','translator','interpret|translate|translation','This person helps two people talk when they don\'t speak the same language.'),
@@ -86,12 +86,12 @@ go:[[
  w('vỉa hè','','sidewalk','pavement|footpath','','It\'s the part of the street for people on foot. Cars can\'t drive on it.'),
  w('ngã tư','','intersection','crossroads|junction|four-way intersection','','It\'s a place where two roads meet. There are often traffic lights there.'),
  w('lối thoát hiểm','','emergency exit','fire exit|fire escape|emergency door|exit|exit door','','It\'s a special door in a big building. You use it to get out fast when there is a fire.'),
- w('mệt vì lệch múi giờ','','jet lag','','jet-lagged','You feel tired and can\'t sleep at the right time after a long flight to a country far away.')]],
+ w('mệt vì lệch múi giờ','','jet lag','jet-lagged','','You feel tired and can\'t sleep at the right time after a long flight to a country far away.')]],
 body:[[
  w('thuốc','để uống khi ốm','medicine','medication|meds|~pill|~drug|~tablet','','You take it when you are sick, to feel better. You get it from a doctor.'),
  w('đau đầu','','headache','','','Your head hurts, maybe because you are tired or you looked at the computer for too long.'),
  w('sốt','người nóng lên khi ốm','fever','~temperature|~high temperature','feverish','Your body is too hot because you are sick. It\'s 39 degrees, not 37.'),
- w('kính','đeo ở mắt','glasses','eyeglasses|spectacles|specs','sunglasses','You wear them in front of your eyes so you can see and read better.'),
+ w('kính','đeo ở mắt','glasses','reading glasses|eyeglasses|spectacles|specs','sunglasses','You wear them in front of your eyes so you can see and read better.'),
  w('xà phòng','','soap','bar of soap|hand soap','soapy','You use it with water to wash your hands.'),
  w('ngủ','','sleep','asleep|fall asleep|~go to sleep|~go to bed','slept|sleepy','You close your eyes and do this every night in bed for about eight hours.')],[
  w('khẩu trang','','face mask','mask|medical mask|surgical mask','','You wear it over your nose and mouth when the air is dirty or when you have a cold.'),
@@ -109,7 +109,7 @@ body:[[
 work:[[
  w('cuộc họp','ở chỗ làm','meeting','business meeting|work meeting|team meeting','meet|met','People at work sit together in a room and talk about their plans and problems.'),
  w('bút chì','','pencil','','','You use it to write or draw. If you make a mistake, you can erase it.'),
- w('lương','','salary','wage|~pay|~paycheck|~monthly pay','','It\'s the money your company gives you every month for your work.'),
+ w('lương','','salary','wage|monthly salary|~pay|~paycheck|~monthly pay','','It\'s the money your company gives you every month for your work.'),
  w('bài tập về nhà','','homework','~assignment|~school assignment','','It\'s the work that teachers give you to do in the evening, after school.'),
  w('mật khẩu','','password','passcode','','It\'s a secret word or number. You type it to open your email or your computer.'),
  w('kỳ thi','','exam','examination|~test|~final exam','','You do this at school after you study hard. You answer questions on paper, and you get a score.')],[
@@ -259,7 +259,7 @@ function turn(from,text,again){
   const bar=$('rnBar');let sound=false;T.state='listen';label('■ Nói xong','rec');st('🎙 '+text);
   X.hear(from,{slow:true,live(x,ms,loud,end){sound=sound||loud;if(!X.ending(bar,end))bar.hidden=true;st(x?'🎙 '+x:loud?'🎙 Đang nghe bạn nói…':`🎙 ${text}${from?' '+s1(ms/1000):''}`);if(!x&&ms>(loud?40000:25000)&&T.hear)T.hear.finish()},
     closing(){T.state='wait';bar.hidden=true},fail(m){typing=true;r.note=esc(m);view();turn(0)},
-    done(said,react){if(said){r.quiet=0;return heard(said,react)}if(!sound&&++r.quiet>=2)return rest();turn(0,'Chưa nghe ra chữ nào. Nói lại nhé.',true)}})}
+    done(said,react){if(said){r.quiet=0;return heard(said,react)}if((r.quiet+=sound?0.5:1)>=2)return rest();turn(0,'Chưa nghe ra chữ nào. Nói lại nhé.',true)}})}
 function heard(said,react,typed){
   const r=R,c=r.c;if(!c.turns.length&&!c.tried){c.tried=true;if(react!=null&&!c.help)c.react=react}   // only the first words show how long it took to start
   const word=leak(c.x,said);if(word||isViet(said)){r.note=word?`“<span lang="en">${esc(word)}</span>” gần như là đáp án rồi. Tả lại bằng từ khác nhé, lần này không tính.`:'Tả bằng tiếng Anh nhé.';view();return turn(0,'Tả lại đi!',true)}
@@ -283,9 +283,12 @@ function rest(){X.stop();R.live=false;pane(NAME,'<p>Đang tạm dừng vì khôn
 /* ---------- the result of one word ---------- */
 /* Saved at once, so leaving in the middle loses nothing. */
 function settle(res){
-  X.stop();const r=R,c=r.c,v=saved(),id=c.x.id;c.res=res;r.note='';v.items[id]={...after(v.items[id],res,!!c.again,today()),at:Date.now()};LS.set(KEY,v);r.log.push(c);
+  X.stop();const r=R,c=r.c,v=saved(),id=c.x.id;c.res=res;c.was=v.items[id]||null;r.note='';v.items[id]={...after(v.items[id],res,!!c.again,today()),at:Date.now()};LS.set(KEY,v);r.log.push(c);
   if(res==='miss'&&!c.again)r.queue.push({x:c.x,again:true});
   if(c.turns.length){c.fixing=true;r.q=r.q.then(()=>fix(c,r))}result()}
+/* The guess was another name of the word, or close enough: the learner says so. The result is taken back and counted as understood. */
+const canMine=c=>c.res!=='ok'&&c.turns.some(t=>t.guesses.length);
+function mine(){const r=R,c=r.c,v=saved(),id=c.x.id;if(!r.shown||!canMine(c))return;X.stop();c.res='ok';c.mine=true;r.queue=r.queue.filter(q=>q.x!==c.x);v.items[id]={...after(c.was,'ok',!!c.again,today()),at:Date.now()};LS.set(KEY,v);result()}
 /* The usual correction, for the first of the learner's sentences (the longest first) that has a real mistake. What was asked is
    finished and saved even when the learner leaves; what was not asked yet is dropped. */
 async function fix(c,r){
@@ -298,12 +301,12 @@ const STATE={ok:'✓ Người kia hiểu',near:'Gần được: người kia có
 function result(){
   const r=R,c=r.c,last=c.turns[c.turns.length-1],i=r.log.indexOf(c);r.shown=performance.now();T.state='';   // '' lets the 🔊 buttons speak
  
-  el.innerHTML=`<div class="hd"><b class="rn-${tone(c)}" data-focus tabindex="-1">${c.turns.length?STATE[c.res]+(c.res==='ok'&&c.turns.length>1?` sau ${c.turns.length} câu`:''):'Đáp án'}</b><span>Còn ${new Set(r.queue.map(q=>q.x.id)).size}/${r.all} từ</span></div>
+  el.innerHTML=`<div class="hd"><b class="rn-${tone(c)}" data-focus tabindex="-1">${c.mine?'✓ Đã tính là đúng':c.turns.length?STATE[c.res]+(c.res==='ok'&&c.turns.length>1?` sau ${c.turns.length} câu`:''):'Đáp án'}</b><span>Còn ${new Set(r.queue.map(q=>q.x.id)).size}/${r.all} từ</span></div>
    <p class="line rn-w"><span lang="en">${esc(c.x.en)}</span> ${say(c.x.en,'Nghe từ này')}</p><p class="hint rn-n">${esc(c.x.vi)}${c.react!=null?` · mở miệng sau ${s1(c.react)}`:''}</p>
    ${c.turns.length?`<div class="rn-l">${lines(c)}${last.guesses.length?`<p><span class="hint">Người kia đoán:</span> <span lang="en">${last.guesses.map(esc).join(', ')}</span></p>`:''}<p data-fix="${i}" role="status">${fixed(c)}</p></div>`:''}
    <p class="tcap">Một cách tả dễ hiểu</p><p class="rn-m">${say(c.x.model,'Nghe câu tả mẫu')} <span lang="en">${esc(c.x.model)}</span></p>${c.res==='miss'&&!c.again?'<p class="hint">Cuối lượt bạn tả lại từ này một lần nữa.</p>':''}
-   <div class="row">${btn([(r.queue.length?'Tiếp':'Xem kết quả')+' <kbd>Space</kbd>','press','hot'])}${r.queue.length?btn(['Dừng','end']):''}</div>`;
-  X.show('tRound');X.speak(c.res==='ok'&&last?last.say:c.x.en,X.level().rate)}
+   <div class="row">${btn([(r.queue.length?'Tiếp':'Xem kết quả')+' <kbd>Space</kbd>','press','hot'])}${canMine(c)?btn(['Tính là đúng','mine']):''}${r.queue.length?btn(['Dừng','end']):''}</div>`;
+  X.show('tRound');X.speak(c.res==='ok'&&!c.mine&&last?last.say:c.x.en,X.level().rate)}
 
 /* ---------- end of the round ---------- */
 function finish(){
@@ -323,8 +326,8 @@ X.spaces.push(()=>{if(el.hidden||!R||!R.live)return false;press();return true});
 el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||e.detail>1)return;const a=b.dataset.u;
   if(b.dataset.lv)return choose('lv',+b.dataset.lv);if('cat'in b.dataset)return choose('cat',b.dataset.cat);
   if(a==='out')X.pick();else if(a==='home')home();else if(a==='go')go();else if(a==='check')check(b);else if(!R)return;
-  else if(a==='press')press();else if(a==='end')finish();else if(a==='help')help(b);
+  else if(a==='press')press();else if(a==='end')finish();else if(a==='help')help(b);else if(a==='mine')mine();
   else if(a==='skip'){if(/^(listen|type|speak|retry)$/.test(T.state))settle('miss')}
   else if(a==='resume'){X.unlock();R.quiet=0;R.live=true;view();turn(0,'Tả đi!',true)}
-  else if(a==='mic'){X.unlock();X.stop();typing=false;R.note='';view();turn(0,'Nói đi!',true)}});
+  else if(a==='mic'){X.unlock();if(/^(wait|retry)$/.test(T.state))R.c.turns.pop();X.stop();typing=false;R.note='';view();turn(0,'Nói đi!',true)}});
 }

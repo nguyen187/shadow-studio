@@ -11,7 +11,7 @@ test('the bank is complete and well formed',()=>{
 test('a guess counts only when it is the same thing',()=>{
   const yes=(id,...l)=>l.forEach(g=>assert.ok(R.right(by(id),g),id+' <- '+g)),no=(id,...l)=>l.forEach(g=>assert.ok(!R.right(by(id),g),id+' <- '+g));
   yes('umbrella','an umbrella','Umbrellas','"umbrella"');yes('fridge','refrigerator','Fridge/freezer','a fridge (refrigerator)');yes('neighbor','neighbour','a next door neighbor');yes('chopsticks','a pair of chopsticks','chopstick');
-  yes('exercise','working out','workouts','exercising');yes('sneeze','sneezing','to sneeze');yes('swim','swimming');yes('band-aid','Band Aid','bandaid');yes('tired','feeling tired','being tired');yes('relatives','relative');yes('coworker','co-worker','Colleague');yes('chef','cook');yes('borrow','borrowing');
+  yes('exercise','working out','workouts','exercising');yes('sneeze','sneezing','to sneeze');yes('swim','swimming');yes('band-aid','Band Aid','bandaid');yes('tired','feeling tired','being tired');yes('relatives','relative');yes('coworker','co-worker','Colleague');yes('chef','cook');yes('borrow','borrowing');yes('jet lag','jet-lagged');yes('glasses','reading glasses');yes('twins','identical twins');yes('salary','monthly salary');
   no('umbrella','raincoat','','the',null);no('sleep','sleepy','bed');no('ice','ice cream','snow');no('key','keyboard','lock');no('knife','scissors');no('doctor','nurse');no('swim','swimming pool')});
 test('saying the word or its family is noticed, ordinary words are not',()=>{
   const said=(id,s,w)=>assert.equal(R.leak(by(id),s),w,s);

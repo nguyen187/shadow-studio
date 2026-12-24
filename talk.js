@@ -50,7 +50,10 @@ const tShow=X.show=id=>{for(const p of PANES)if($(p))$(p).hidden=p!==id;const f=
 function tPause(){if(!T.sc)return;const p=T.hear&&T.hear.peek();if(T.cut){if(T.state==='speak')T.skip();else if(T.undo)T.undo()}else if(p&&!T.over)tKeep(p);tSave()}
 const tKeep=({said,react,spoken,fl,clip})=>{T.retry={said,react,spoken,fl,clip};$('tTxt').value=said};
 /* The microphone is let go a minute after leaving, unless something else has used it since. */
-function tFreeMic(){const left=Date.now();clearTimeout(T.free);const f=()=>{if(isTalk()||rec.on)return;if(rec.asking){T.free=setTimeout(f,60000);return}if(!rec.stream||rec.usedAt>left)return;rec.stream.getTracks().forEach(x=>x.stop());rec.stream=null};T.free=setTimeout(f,60000)}
+function tFreeMic(){const left=Date.now();clearTimeout(T.free);const f=()=>{if(isTalk()||rec.on)return;if(rec.asking){T.free=setTimeout(f,60000);return}if(!rec.stream||rec.usedAt>left)return;micOff()};T.free=setTimeout(f,60000)}
+const micOff=()=>{rec.stream.getTracks().forEach(x=>x.stop());rec.stream=null};
+/* Also inside the tab: when nothing has listened for five minutes (not sooner: Safari may ask for permission again, and the first tenths of a second can be lost; a result left open, the first screen) the browser's microphone sign goes off. The next turn opens it again. */
+setInterval(()=>{const n=Date.now();if(T.hear||/^(listen|speak|wait|prep)$/.test(T.state))T.micAt=n;else if(isTalk()&&rec.stream&&!rec.on&&!rec.asking&&n-Math.max(T.micAt||0,rec.usedAt)>300000)micOff()},5000);
 function setTalk(on){
   if(on===isTalk())return;
   if(!on){tPause();tStop();leaveTalk();tFreeMic();return}   // an unfinished conversation is kept, so coming back continues it
@@ -285,7 +288,7 @@ const tBetter=X.fix=async turn=>{
     const j=JSON.parse(await tAsk([{role:'system',content:X.fixRules+' Never answer the sentence.'+(cl?' '+X.fixWhy:'')},
       ...TFIX.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({better:b})}]),{role:'user',content:turn.said}],F));
     const by=T.engine==='claude';turn.checked=true;let b=String(j.better||'').trim();if(!by&&b&&!tSafe(turn.said,b))b='';   // the local model sometimes rewrites instead of correcting
-    const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)||turn.fl&&sameSound(b,turn.said))return false;
+    const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)||(turn.fl||turn.spoken||turn.clip)&&sameSound(b,turn.said))return false;
     turn.better=b;turn.why=by?String(j.why||''):'';turn.vi=by?String(j.vi||''):'';turn.type=by&&X.bt?X.bt.type(j.type):'';return true};   // the small local model explains grammar wrongly too often
 async function tFix(turn,el,run){
   try{if(!await tBetter(turn)){if(run===T.run)tSave();return}
@@ -298,7 +301,7 @@ $('tTxt').onfocus=()=>{if(T.state==='listen'){tStop();tSt('idle','Gõ câu trả
 $('tHint').onclick=async()=>{if(!T.sc||T.over||!/^(idle|listen)$/.test(T.state))return;const s=T.sc,g=s.goals.find((x,i)=>!T.done[i]),line=T.msgs[T.msgs.length-1].content;tStop();const k=T.tok;tSt('hint','Đang nghĩ gợi ý…');
   try{const a=JSON.parse(await tAsk([{role:'system',content:`Write one short, simple English sentence that a ${s.me} could say as a direct reply.${g?` If it fits, make it do this: the ${s.me} ${g[1]}.`:''}`},{role:'user',content:`${s.mine?'The other person':s.role.split(',')[0]} says: ${line}`}],{format:{type:'object',properties:{reply:{type:'string'}},required:['reply']}})).reply;
     if(k!==T.tok)return;tSt('idle','💡 '+a+'  (bấm Nói để tự nói lại)')}catch(e){if(k===T.tok)tSt('idle','Không lấy được gợi ý.')}};
-$('talk').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b){if(T.state==='idle'||T.state==='')tSpeak(b.dataset.say,T.sc?T.rate:0.9);else toast('Nghe lại sau khi nói xong lượt này.');return}const x=e.target.closest('.msg.blur');if(x)x.classList.remove('blur')});
+$('talk').addEventListener('click',e=>{const b=e.target.closest('[data-say]');if(b){if(/^(idle|type|)$/.test(T.state))tSpeak(b.dataset.say,T.sc?T.rate:0.9);else toast('Nghe lại sau khi nói xong lượt này.');return}const x=e.target.closest('.msg.blur');if(x)x.classList.remove('blur')});
 $('tChat').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('.blur .tx'))e.target.closest('.msg').classList.remove('blur')});
 $('tEnd').onclick=()=>{
   const p=T.sc&&!T.over&&!T.cut&&T.hear&&T.hear.peek(),run=T.run;if(T.cut)T.skip();tStop();
