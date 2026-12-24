@@ -50,6 +50,7 @@ function answer(b){
   if(f.fixes)return{fixes:[{said:'I go there yesterday',better:'I went there yesterday.',why:'Yesterday thì dùng went.',vi:'Hôm qua tôi đã đến đó.',type:'tense'}],phrases:[{en:'after that',vi:'sau đó'},{en:'to be honest',vi:'nói thật là'}]};
   if(f.items)return{rule:'Chuyện hôm qua thì động từ phải ở quá khứ: I went home.',items:[['Hôm qua tôi đã đi bơi.','I went swimming yesterday.','I go swimming yesterday.'],['Tối qua cô ấy đã nấu cơm.','She cooked dinner last night.','She cook dinner last night.'],['Tuần trước tôi đã mua một chiếc xe.','I bought a car last week.','I buy a car last week.'],['Hôm qua họ đã đến muộn.','They came late yesterday.','They come late yesterday.'],['Sáng nay tôi đã uống trà.','I drank tea this morning.','I drink tea this morning.'],['Năm ngoái chúng tôi đã ở Huế.','We stayed in Hue last year.','We stay in Hue last year.']].map(([vi,en,wrong])=>({vi,en:[en],wrong}))};
   if(f.better){const x=fix(last);return{better:x?x[1]:last,why:x?x[4]:'',vi:x?x[3]:'Câu này đúng rồi.',type:x?x[2]:''}}
+  if(f.en)return{en:'said hello'};
   if(f.phrase)return{phrase:'',vi:'đến nơi'};
   if(f.reply)return{reply:'I would like to stay for two nights.'};
   if(f.vi)return{vi:'Được chứ, tôi có thể giúp bạn việc đó.'};

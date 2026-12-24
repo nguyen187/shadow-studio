@@ -15,6 +15,10 @@ test('counts, also from damaged data',()=>{
   assert.ok(L.practised(L.sum({'studio:talknew':'[1]'})),'exercises added later count too');
   assert.ok(!L.practised(L.sum({'studio:talkmic':'{"at":1}','studio:talkcat':'"work"','studio:talkvoice':'"x"','studio:rate':'1'})));
   assert.ok(!L.practised(L.sum({'studio2:x':J({raw:'t',d:{},s:{}})})),'an opened video is no practice');assert.ok(L.worth(L.sum({'studio2:x':J({raw:'t'})})))});
+test('choosing in Đổi câu và số is no practice, answering is',()=>{
+  const s=v=>L.sum({'studio:talkpattern':J(v)});assert.ok(!L.practised(s({items:{},runs:[],pick:{g:'do',k:'',dir:'say'}})));
+  assert.equal(s({items:{doq:{box:1,due:5,n:1}},runs:[],pick:{}}).drills,1);assert.equal(s({items:{doq:{box:1,due:5,n:1}},runs:[{at:1},{at:2}],pick:{}}).drills,2);assert.ok(L.practised(L.sum({'studio:talkredo':J({1:[{at:1,r:[1]}]})})));
+  for(const k of ['studio:talkredo','studio:talkpattern','studio:talkvoice'])assert.ok(L.kept(k),k)});
 test('texts',()=>{
   assert.equal(L.describe({fix:42,talks:18}),'42 câu sai, 18 cuộc');assert.equal(L.describe({videos:2}),'2 video có lời thoại');assert.equal(L.describe({}),'chưa có bài luyện nào');
   const n=new Date(2026,11,25,22,0).getTime();assert.equal(L.when(new Date(2026,11,25,21,4).getTime(),n),'lúc 21:04');assert.equal(L.when(new Date(2026,11,2,9,5).getTime(),n),'ngày 2/12 lúc 09:05');assert.equal(L.when(new Date(2025,11,25,9,5).getTime(),n),'ngày 25/12/2025 lúc 09:05')});

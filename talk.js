@@ -104,7 +104,7 @@ const tUnlock=X.unlock=()=>{if(!T.voiced||T.mute)try{const u=new SpeechSynthesis
 const tSpeak=X.speak=(text,rate)=>new Promise(res=>{
   const S=window.speechSynthesis;if(!S)return res(0);
   let over=false,began=0,idle=0;const t0=now();if(T.hush)T.hush();
-  const end=at=>{if(over)return;over=true;clearInterval(poll);if(T.hush===hush)T.hush=null;res(at)},hush=T.hush=()=>end(0);
+  const end=at=>{if(over)return;over=true;T.ended=at;clearInterval(poll);if(T.hush===hush)T.hush=null;res(at)},hush=T.hush=()=>end(0);
   const max=5000+text.split(' ').length*800/(rate||1);
   // Safari sometimes never reports the end, and says nothing at all when it blocks speech: watch it ourselves
   const poll=setInterval(()=>{const n=now();if(S.speaking){began=began||n;idle=0}else if(began&&!S.pending){if(!idle)idle=n;else if(n-idle>400)return end(idle)}
@@ -122,9 +122,9 @@ const tMeter=X.meter=()=>{try{const ac=rec.ac||(rec.ac=new AudioContext());if(ac
 const tCal=()=>{const c=LS.get('studio:talkmic',null),t=rec.stream&&rec.stream.getAudioTracks()[0];return c&&c.cal&&t&&t.label===c.label&&[c.cal.thr,c.cal.ratio,c.cal.lead].every(Number.isFinite)?c.cal:null};
 /* Listens for one turn, until a silence once words were heard (endWait decides how long) or T.hear.finish().
    live(words, ms, loud, left): left runs from 1 to 0 while the turn is about to end. done(words, reaction, fluency, raw). */
-const TAIL=170;   // ms. Every voice of the Mac ends with about 0.2 s of silence, and the browser reports the end after it (measured with 6 voices, 2 speeds): the learner heard the end earlier
+const TAIL=170;   // ms. Every voice of the Mac ends with about 0.2 s of silence, and the browser reports the end after it (measured with 6 voices, 2 speeds): the learner heard the end earlier. Not for a time at which something appeared on the screen: T.ended is the end of the last voice
 const tHear=X.hear=async(from,{live,done,fail,closing,voice,hold})=>{   // voice: keep the recording of this turn (talk-replay.js). hold: silence does not end it, only finish() (or 4 minutes)
-  if(from){const v=enVoice();if(!v||v.localService!==false)from-=TAIL}
+  if(from&&from===T.ended){const v=enVoice();if(!v||v.localService!==false)from-=TAIL}
   const k=T.tok;if(!SR)return fail('Trình duyệt này không nhận dạng giọng nói. Gõ câu trả lời, hoặc mở bằng Safari/Chrome.');
   const ok=await getMic();if(k!==T.tok)return;
   if(!ok)return fail('Không dùng được micro. Cho phép micro cho trang này (Safari: menu Safari → Cài đặt cho localhost → Micro), hoặc gõ câu trả lời.');

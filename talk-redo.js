@@ -102,7 +102,7 @@ function open(o){
   const n=r.turns.length,fix=r.turns.filter(t=>places(compare,t.better||t.text,t.text).list.length).length,was=mean(r.old.map(x=>x.r).filter(x=>x!=null));
   box.innerHTML=`<h2>Diễn lại: ${esc(r.talk.vi||'cuộc đã nói')}</h2><p>Máy nói lại đúng các câu cũ, bạn đáp lại ${n===1?'câu của mình':`cả ${n} câu của mình`}, lần này nhanh hơn${fix?` và dùng câu đã sửa (${fix} câu)`:''}.</p>
    <p class="hint">Không cần đáp y như cũ. Nếu bạn đáp khác hẳn, câu kế tiếp của máy có thể không khớp: cứ nói tiếp.</p>
-   ${was!=null?`<p>${r.no>1?'Lần gần nhất':'Lần đó'} bạn mở miệng sau trung bình <b>${s1(was)}</b>. Mỗi câu có mục tiêu riêng, ngắn hơn lần trước một chút.</p>`:'<p class="hint">Cuộc này chưa đo được phản xạ, nên lần này chưa có số để so.</p>'}
+   ${was!=null?`<p>${r.no>1?'Lần gần nhất':'Lần đó'} bạn mở miệng sau trung bình <b>${s1(was)}</b>. Mỗi câu có mục tiêu riêng, ngắn hơn lần trước một chút (không dưới 1 giây).</p>`:'<p class="hint">Cuộc này chưa đo được phản xạ, nên lần này chưa có số để so.</p>'}
    ${btns([['Bắt đầu'+SPC,'go','hot'],['Quay lại','back']])}`;
   X.show('tRedo')}
 

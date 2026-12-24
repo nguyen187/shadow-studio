@@ -14,12 +14,12 @@ const len=x=>Array.isArray(x)?x.length:obj(x)?Object.keys(x).length:0,list=x=>Ar
 /* data = {key: text}, as in localStorage -> counts to show. Zeros are left out. */
 function sum(data){
   const v=k=>json(data['studio:'+k]),n={fix:list(v('talkfix')).length,mine:list(v('talkmine')).length,words:list(v('talkwords')).length,talks:0,min:0,drills:0,scored:0,videos:0,other:0};
-  const h=v('talkhist'),d=v('talkday'),b=v('talkburst');
+  const h=v('talkhist'),d=v('talkday'),b=v('talkburst'),p=v('talkpattern'),round=x=>obj(x)?Math.max(list(x.runs).length,len(x.items)?1:0):0;   // its chosen group is saved before any practice
   if(obj(h))for(const k in h)n.talks+=list(h[k]).length;
   if(obj(d))for(const k in d)if(obj(d[k]))for(const x of Object.values(d[k]))if(x>0&&x<=86400)n.min+=x/60;
-  n.min=n.min>0?Math.max(1,Math.round(n.min)):0;n.drills=list(v('talkfast')).length+list(v('talkretell')).length+(obj(b)?Math.max(list(b.runs).length,len(b.items)?1:0):0);
+  n.min=n.min>0?Math.max(1,Math.round(n.min)):0;n.drills=list(v('talkfast')).length+list(v('talkretell')).length+round(b)+round(p);
   for(const k in data){if(k.startsWith('studio2:')){const x=json(data[k]);if(!obj(x))continue;if(x.raw)n.videos++;if(len(x.d)||len(x.s))n.scored++}
-    else if(/^studio:talk/.test(k)&&!SETTINGS.test(k)&&!/^studio:talk(fix|mine|words|hist|day|burst|fast|retell)$/.test(k)&&len(json(data[k])))n.other++}
+    else if(/^studio:talk/.test(k)&&!SETTINGS.test(k)&&!/^studio:talk(fix|mine|words|hist|day|burst|pattern|fast|retell)$/.test(k)&&len(json(data[k])))n.other++}
   return Object.fromEntries(Object.entries(n).filter(x=>x[1]>0))}
 /* Has the learner practised? A video that was only opened does not count: the app opens one by itself. */
 const practised=s=>obj(s)&&Object.keys(s).some(k=>k!=='videos'&&s[k]>0),worth=s=>practised(s)||!!s&&s.videos>0;
@@ -63,7 +63,7 @@ const get=k=>{try{return S.getItem('studio:bk'+k)}catch(e){return null}},put=(k,
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>x.toString(16).padStart(2,'0')).join('');
 const all=()=>{const o={};try{for(let i=0;i<S.length;i++){const k=S.key(i);if(kept(k))o[k]=S.getItem(k)}}catch(e){}return o};
 /* mode: '' not known yet, 'on', 'off' (no server that keeps backups). last: what the server has, {rev, data}. */
-let mode='',last=null,savedAt=0,failed=0,why='',seq=0,done=-1,sending=false,timer=0,sentAt=0,frozen=false,offer=[],downloaded=false;
+let mode='',last=null,savedAt=0,failed=0,why='',seq=0,done=-1,sending=false,timer=0,sentAt=0,frozen=false,offer=[],downloaded=null;   // downloaded: the data of the last file
 
 /* ---------- saving ---------- */
 /* Every change of a saved value passes here. frozen: a restore just replaced everything, and what this page still has in memory must not
@@ -141,7 +141,7 @@ let restoring=false;
 async function restore(doc){
   const c=clean(doc);if(!c)return toast('Đây không phải bản sao lưu của app này, hoặc file đã hỏng.');
   if(restoring)return;restoring=true;
-  try{X.stop();const now=all();let safe=!worth(sum(now))||downloaded;
+  try{X.stop();const now=all();let safe=!worth(sum(now))||!!downloaded&&same(downloaded,now);   // what was practised after the download is in no file
     if(worth(sum(now))){try{await old.add(pack(now));safe=true}catch(e){}
       for(let i=0;i<50&&sending;i++)await new Promise(r=>setTimeout(r,100));if(await save(true))safe=true}
     if(!safe)return toast('Chưa giữ được phần đang có nên chưa khôi phục. Bấm “Tải bản sao” trước, rồi thử lại.');
@@ -177,7 +177,7 @@ pane.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retur
   if(b.dataset.n){const x=shown[b.dataset.n];return x.doc?sure(x.doc):fetchCopy(x.id,x.copy,b,sure)}
   const a=b.dataset.bk;if(a==='back')X.pick();else if(a==='stop')$('bkSure').innerHTML='';else if(a==='pick')$('bkFile').click();
   else if(a==='file'){const data=all();if(!worth(sum(data)))return toast('Chưa có gì để sao lưu. Hãy luyện một bài trước.');
-    const d=new Date(),u=URL.createObjectURL(new Blob([JSON.stringify(pack(data))],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=`shadow-studio-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;l.click();setTimeout(()=>URL.revokeObjectURL(u),60000);downloaded=true}});
+    const d=new Date(),u=URL.createObjectURL(new Blob([JSON.stringify(pack(data))],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=`shadow-studio-${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}.json`;l.click();setTimeout(()=>URL.revokeObjectURL(u),60000);downloaded=data}});
 pane.addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;e.target.value='';if(f.size>4e7)return toast('File quá lớn, không phải bản sao lưu của app này.');
   let t='';try{t=await f.text()}catch(x){}sure(json(t))});
 /* One small line at the end of the first screen. */

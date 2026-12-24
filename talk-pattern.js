@@ -364,10 +364,10 @@ It's cold at night. [mùa đông] > It's cold in {the winter|winter}.
 I work at night. [buổi sáng] > I work in the {morning|mornings}.
 She was born on a Monday. [tháng Năm] > She was born in May.
 # at | 6 giờ | Giờ dùng at, và nói at noon, at night.
-She gets up in the morning. > She gets up at six {|o'clock}.
+She gets up in the morning. > She gets up at six {|o'clock|in the morning}.
 I work in the morning. [ban đêm] > I work at night.
 I'll call you on Monday. [12 giờ trưa] > I'll call you at {noon|twelve|twelve o'clock|midday}.
-The train leaves in the evening. [8 giờ] > The train leaves at eight {|o'clock}.
+The train leaves in the evening. [8 giờ] > The train leaves at eight {|o'clock|in the evening}.
 The class starts on Tuesday. [9 giờ] > The class starts at nine {|o'clock}.
 It's noisy in the morning. [ban đêm] > It's noisy at night.
 # noprep | tuần trước | Trước last, next, this, tomorrow, yesterday, tonight không có on, in, at.
@@ -506,14 +506,14 @@ const SAME={im:'i am',ive:'i have',id:"i'd",ill:'i will',youre:'you are',youve:'
   two:'to',too:'to',four:'for',hear:'here',their:'there',buy:'by',bye:'by',ate:'eight',won:'one',weather:'whether',hour:'our',knew:'new',everyday:'every day',mum:'mom',mommy:'mom',mama:'mom',daddy:'dad',alright:'all right',lunchtime:'lunch time',
   um:'',uh:'',umm:'',uhm:'',er:'',erm:'',ah:'',hm:'',hmm:'',mm:'',please:'',possibly:''};
 const swap=w=>Object.hasOwn(SAME,w)?SAME[w]:w,squeeze=t=>t.replace(/\s+/g,' ').trim();
-/* What a sentence can stand for: 's is "is", "has" or nothing, 'd is "would" or "had". answer: it is ours, so 's is "is". */
+/* What a sentence can stand for: 's is "is", "has" or nothing (only before an s, where it cannot be heard: "she's speaks"), 'd is "would" or "had". answer: it is ours, so 's is "is". */
 function readings(t,answer){
-  let s=String(t).slice(0,200).toLowerCase().replace(/[’‘`´]/g,"'").replace(/\b(\d{1,2}):00\b/g,"$1 o'clock").replace(/\d{1,9}/g,m=>' '+words(+m)+' ').replace(/\bo' ?clock\b/g,'oclock').replace(/\bt\.\s?v\b\.?/g,'tv')
+  let s=String(t).slice(0,200).toLowerCase().replace(/[’‘`´]/g,"'").replace(/(\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)) ?[ap]\.? ?m\b\.?/g,'$1').replace(/\b(\d{1,2}):00\b/g,"$1 o'clock").replace(/\d{1,9}/g,m=>' '+words(+m)+' ').replace(/\bo' ?clock\b/g,'oclock').replace(/\bt\.\s?v\b\.?/g,'tv')
     .replace(/\bcan't\b/g,'can not').replace(/\bwon't\b/g,'will not').replace(/n't\b/g,' not').replace(/'m\b/g,' am').replace(/'re\b/g,' are').replace(/'ve\b/g,' have').replace(/'ll\b/g,' will').replace(/[^a-z' ]+/g,' ');
   s=squeeze(squeeze(s).split(' ').map(swap).join(' '));
   let out=[s];if(!answer)for(const [a,b] of [['were','we are'],['well','we will']]){const x=s.replace(new RegExp('(^|now |moment |tomorrow )'+a+' '),'$1'+b+' ');if(x!==s)out.push(x)}   // "we're" written as "were"
   for(let i=0;i<3&&out.some(x=>/'[sd]\b/.test(x));i++)out=out.flatMap(x=>{const m=/'([sd])\b/.exec(x);if(!m)return[x];
-    return(m[1]==='d'?(answer?[' would']:[' would',' had']):answer?[' is']:[' is',' has','']).map(y=>x.slice(0,m.index)+y+x.slice(m.index+2))});
+    return(m[1]==='d'?(answer?[' would']:[' would',' had']):answer?[' is']:[' is',' has',...(/^'s s/.test(x.slice(m.index))?['']:[])]).map(y=>x.slice(0,m.index)+y+x.slice(m.index+2))});
   return[...new Set(out.map(x=>squeeze(x.replace(/'/g,''))))].filter(Boolean)}
 const LEAD=/^(?:(?:well|so|ok|okay|yes|yeah|no|oh|and|but|sorry|excuse me) )+/,TAIL=/(?: (?:thank you|thanks|ok|okay))+$/,keyed=new Map();
 const key=a=>{let k=keyed.get(a);if(k==null)keyed.set(a,k=readings(a,true)[0]);return k};
@@ -533,7 +533,7 @@ const ordinal=n=>words(n).replace(/\w+$/,w=>ORD[w]||(w.endsWith('y')?w.slice(0,-
 const digits=s=>[...String(s)].map(d=>d==='0'?'oh':ONES[d]).join(' '),two=n=>n===0?'hundred':n<10?'oh '+ONES[n]:words(n),pick=(l,rnd)=>l[Math.floor(rnd()*l.length)],int=(a,b,rnd)=>a+Math.floor(rnd()*(b-a+1));
 const UNITS={kilometer:['km','kilometers'],person:['people','people'],kilogram:['kg','kilograms'],'square meter':['m²','square meters'],ton:['tons','tons']};
 /* 1205 as a room or a year is read in pairs: "twelve oh five". */
-const pairs=n=>n<100?words(n):(n<1000?ONES[Math.floor(n/100)]:words(Math.floor(n/100)))+' '+two(n%100);
+const pairs=n=>n<100||n%1000===0?words(n):(n<1000?ONES[Math.floor(n/100)]:words(Math.floor(n/100)))+' '+two(n%100);
 function amounts(n){   // 3500, 1500000: every usual way to say it
   const l=[words(n)];if(n>=1100&&n<10000&&n%1000>=100)l.push(words(Math.floor(n/100))+' hundred'+(n%100?' '+words(n%100):''));
   for(const [v,w] of [[1e9,'billion'],[1e6,'million'],[1000,'thousand']])if(n>=v){const d=n/v;if(n%v&&Number.isInteger(n/(v/100)))l.push(`${words(Math.floor(d))} point ${digits(String(d).split('.')[1])} ${w}`);break}
@@ -554,12 +554,12 @@ const KINDS={
       if(m&&m<=30)l.push(...['past','after'].map(p=>`${words(m)} ${p} ${H}`));if(m>30)l.push(...['to','till','of','before'].map(p=>`${words(60-m)} ${p} ${N}`));
       if(m===15)l.push(`a quarter past ${H}`,`a quarter after ${H}`);if(m===30)l.push(`half past ${H}`);if(m===45)l.push(...['to','till','of'].map(p=>`a quarter ${p} ${N}`));return l},
     aloud({h,m},r){const l=this.say({h,m});return r()<0.5?l[0]:m===30?l.at(-1):m===15?`a quarter past ${words(h)}`:m===45?`a quarter to ${words(h%12+1)}`:m%5||!m?l[0]:l[1]},
-    typed({h,m},t){const x=/^(\d{1,2})(?:\s*(?:[:.,h]|giờ|\s)\s*(\d{1,2})?)?$/.exec(t.replace(/\s*(a\.?m\.?|p\.?m\.?|phút|o'?clock)$/i,'').trim())||/^(\d{1,2})(\d\d)$/.exec(t.trim());return/\d/.test(t)?!!x&&(+x[1]===h||+x[1]===h%12+12||h===12&&+x[1]===0)&&+(x[2]||0)===m:null}},
+    typed({h,m},t){const x=/^(\d{1,2})(?:\s*(?:[:.,hg]|giờ|\s)\s*(\d{1,2})?)?$/.exec(t.replace(/\s*(a\.?m\.?|p\.?m\.?|phút|o'?clock)$/i,'').trim())||/^(\d{1,2})(\d\d)$/.exec(t.trim());return/\d/.test(t)?!!x&&(+x[1]===h||+x[1]===h%12+12||h===12&&+x[1]===0)&&+(x[2]||0)===m:null}},
   date:{name:'Ngày tháng',rule:'Ngày đọc bằng số thứ tự: March fourteenth, May first, June twenty-second.',
     gen(r){const m=int(1,12,r);return{m,d:int(1,[31,29,31,30,31,30,31,31,30,31,30,31][m-1],r)}},show:({m,d})=>`${d} tháng ${m}`,
     say:({m,d})=>{const M=cap(MONTHS[m-1]),D=ordinal(d);return[`${M} ${D}`,`${M} the ${D}`,`the ${D} of ${M}`,`${D} ${M}`]},
     aloud(v,r){return this.say(v)[r()<0.8?0:2]},
-    typed({m,d},t){if(!/\d/.test(t))return null;const s=t.toLowerCase(),n=(s.match(/\d+/g)||[]).map(Number),w=(s.match(/[a-z]{3,}/g)||[]).map(x=>MONTHS.findIndex(y=>y.startsWith(x))+1).find(x=>x);
+    typed({m,d},t){if(!/\d/.test(t))return null;const s=t.toLowerCase(),vi=/tháng\s*(\d+)\D+(\d+)/.exec(s);if(vi)return+vi[1]===m&&+vi[2]===d;const n=(s.match(/\d+/g)||[]).map(Number),w=(s.match(/[a-z]{3,}/g)||[]).map(x=>MONTHS.findIndex(y=>y.startsWith(x))+1).find(x=>x);
       return w?n.length===1&&n[0]===d&&w===m:n.length===2&&(n[0]===d&&n[1]===m||n[0]===m&&n[1]===d&&!/th/.test(s))}},
   phone:{name:'Số điện thoại',rule:'Đọc từng chữ số, số 0 là oh hoặc zero, nghỉ ngắn giữa các nhóm.',
     gen:r=>({p:`${int(2,9,r)}${int(0,9,r)}${int(0,9,r)}555${String(int(0,9999,r)).padStart(4,'0')}`}),show:({p})=>`${p.slice(0,3)}-${p.slice(3,6)}-${p.slice(6)}`,
@@ -578,6 +578,8 @@ const KINDS={
     aloud({n,u},r){const l=amounts(n);return`${n>=1e6?l.at(-1):l[0]} ${UNITS[u][1]}`},typed:({n},t)=>{const x=readNumber(t);return x==null?null:Math.abs(x-n)<0.001}}};
 /* A typed amount: "1,500,000", "1.500.000", "1.5 million", "1,5 triệu", "$47.50", "47,50". null: no digits in it. */
 function readNumber(t){
+  const two=/(\d[\d.,]*)\s*(billion|tỷ|tỉ|million|triệu|tr|thousand|nghìn|ngàn|k)(?:(\d{1,3})(?![\d.,]|\s*(?:million|triệu|tr\b|thousand|nghìn|ngàn|k\b))|\s*(\d{1,3})\s*(million|triệu|tr|thousand|nghìn|ngàn|k)(?![a-zà-ỹ])|\s*(rưỡi))/i.exec(String(t));
+  if(two){const [,a,u,glued,b,ub,half]=two,one=readNumber('1 '+u),x=readNumber(a+' '+u),y=glued?+('0.'+glued)*one:half?one/2:readNumber(b+' '+ub);if(y<one)return Math.round((x+y)*1000)/1000}   // "1tr5", "1 triệu 500 nghìn", "2 triệu rưỡi"
   const m=/(\d[\d.,\s]*)(million|triệu|tr\b|m\b(?!²)|thousand|nghìn|ngàn|k\b|billion|tỷ|tỉ|b\b)?/i.exec(String(t).replace(/[$€]/g,''));if(!m)return null;
   let s=m[1].replace(/\s/g,'').replace(/[.,]+$/,'');const seps=s.replace(/\d/g,''),u=(m[2]||'').toLowerCase(),mul=/^(million|triệu|tr|m)$/.test(u)?1e6:/^(thousand|nghìn|ngàn|k)$/.test(u)?1000:u?1e9:1;
   const at=Math.max(s.lastIndexOf('.'),s.lastIndexOf(',')),tail=at<0?'':s.slice(at+1),decimal=at>=0&&(new Set(seps).size>1&&seps.split(seps.at(-1)).length===2||seps.length===1&&(tail.length!==3||mul>1));
@@ -693,7 +695,7 @@ function view({en='',info='',btns=[],form=true}){
    ${en?`<p class="tans bq-en" lang="en">${en}</p>`:''}${info?`<div class="bq-in">${info}</div>`:''}<div class="tbar" id="ptBar" aria-hidden="true" hidden><i></i></div><div class="tst" id="ptSt"${en?' role="status"':''}></div>
    <div class="row">${btns.map(btn).join('')}${form?`<form class="tin" id="ptForm"><input id="ptTxt" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${en?'Gõ lại…':hear?'Gõ số bạn nghe được…':num?'Gõ cách đọc bằng chữ…':byKey()?'Gõ câu đã đổi…':'Hoặc gõ câu đã đổi…'}" aria-label="Gõ câu trả lời"><button class="btn" type="submit">${en?'Tiếp':'Chấm'}</button></form>`:''}${typing&&!hear?btn(['🎙 Dùng micro','mic']):''}${btn(['Dừng','end'])}</div>`;
   r.note='';if(el.hidden)X.show('tPattern');
-  if(form){const i=$('ptTxt'),hold=()=>{if(T.state==='listen'){X.stop();T.state='type';$('ptBar').hidden=true;st('Gõ xong bấm Enter.')}};i.onfocus=hold;i.oninput=()=>{if(i.value.trim())hold()};
+  if(form){const i=$('ptTxt'),hold=()=>{if(T.state==='listen'){X.stop();T.state='type';$('ptBar').hidden=true;st('Gõ xong bấm Enter, hoặc bấm Nói.');const b=el.querySelector('[data-u=press]');if(b){b.innerHTML='● Nói <kbd>Space</kbd>';b.className='btn pri'}}};i.onfocus=hold;i.oninput=()=>{if(i.value.trim())hold()};
     $('ptForm').onsubmit=e=>{e.preventDefault();const t=i.value.trim();if(en){X.stop();return next()}if(!t||!(r.asking&&(hear||/^(listen|type)$/.test(T.state))))return;
       if(r.kind==='say'&&/\d/.test(t))return st('Gõ cách đọc bằng chữ, ví dụ: seven thirty.');X.stop();answer(t,null,null,true)}}
   (byKey()&&form?$('ptTxt'):el.querySelector('.line')).focus({preventScroll:true})}
@@ -712,8 +714,8 @@ async function ask(){
   if(!mic||$('ptTxt').value.trim()){T.state='type';st(r.kind==='pat'?'Gõ câu đã đổi.':'Gõ cách đọc bằng chữ, ví dụ: seven thirty.');return}
   listen()}
 /* The microphone opens the moment the cue appears. again: sound was heard but no words came. */
-function listen(again){
-  const r=R,g=r.c.target,from=again?0:performance.now(),bar=$('ptBar');let sound=false;T.state='listen';st(again?'Chưa nghe ra chữ nào. Nói lại nhé.':'🎙 …');
+function listen(again,note='Chưa nghe ra chữ nào. Nói lại nhé.'){
+  const r=R,g=r.c.target,from=again?0:performance.now(),bar=$('ptBar');let sound=false;T.state='listen';st(again?note:'🎙 …');
   X.hear(from,{live(x,ms,loud,left){const w=ms/1000;sound=sound||loud;if(!X.ending(bar,left)){bar.hidden=again||!!x||loud;if(!bar.hidden){bar.firstElementChild.style.width=Math.min(100,w/g*100)+'%';bar.classList.toggle('late',w>g)}}
       if(x||loud||!again)st(x?'🎙 '+x:loud?'🎙 Đang nghe bạn nói…':`🎙 Nói đi! ${s1(w)} / ${s1(g)}`);if(!x&&w>g+(loud?14:6)&&T.hear)T.hear.finish()},
     closing(){T.state='wait';bar.hidden=true},fail:toType,
@@ -740,7 +742,7 @@ async function right(same,mine){
 function wrong(){
   const r=R,c=r.c;c.best=c.best||model(c);record('wrong');const pat=r.kind==='pat',slip=!pat&&c.said&&teenSlip(c.k,c.v,c.said);
   view({en:pat&&c.said?X.mark(c.best,c.said):esc(pat?c.best:c.model),info:`<p class="hint">${c.said?`Chưa đúng. ${c.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(c.said)}</span>`:'Chưa có câu trả lời.'}</p><p>${esc(slip?'Đuôi -teen (13 đến 19) đọc dài và nhấn vào teen; đuôi -ty (30, 40…) đọc ngắn và nhấn vào phần đầu.':c.rule)}</p>`,
-    btns:[...(byKey()?[]:[['Tiếp <kbd>Space</kbd>','press','pri']]),...(r.kind==='hear'?[['🔊 Nghe lại','again']]:c.said?[['Tôi nói đúng','mine']]:[])],form:byKey()});
+    btns:[...(byKey()?[]:[['Tiếp <kbd>Space</kbd>','press','pri']]),...(r.kind==='hear'?[['🔊 Nghe lại','again']]:c.said?[[c.typed?'Tính là đúng':'Máy nghe nhầm, tôi nói đúng','mine']]:[])],form:byKey()});
   follow()}
 /* Says the right answer, then the learner says it too. Nothing is graded here. */
 async function follow(){
@@ -764,9 +766,10 @@ function finish(){
   const why=a=>a.first==='wrong'?(a.last==='wrong'?'Vẫn chưa đúng':'Sai lần đầu, sau đó đúng')+(a.said?`. ${a.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(a.said)}</span>`:''):`Đúng nhưng chậm${a.react!=null?`: ${s1(a.react)} / ${s1(a.target)}`:''}`;
   pane(title(),`<div class="tsum"><div><b>${ok}/${A.length}</b>đúng ngay lần đầu</div>${hear?'':`<div><b>${n('slow')}</b>đúng nhưng chậm</div><div><b>${avg!=null?s1(avg):'–'}</b>nghĩ trung bình${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div>`}</div>${hear?'':X.chart(mineRuns(),'Thời gian nghĩ')}
    ${todo.length?`<p class="tcap">Cần luyện thêm</p><ul class="tph">${todo.map(a=>{const c=a.c,m=num?c.model:c.ans[0];return`<li>${say(num&&hear?c.voice:m)}<span><b lang="en">${esc(num?`${c.show}: ${m}`:m)}</b><br><span class="hint">${num?'':`<span lang="en">${esc(c.base)}</span> ${esc(c.cue)}<br>`}${why(a)}</span></span></li>`}).join('')}</ul>`:'<p>Lượt này không có câu nào sai hay chậm.</p>'}
-   ${weak.length?`<p class="hint">Mẫu còn yếu, sẽ gặp lại nhiều hơn: ${[...new Set(weak.map(x=>esc(slotName(x))))].join('; ')}.</p>`:''}<p class="hint">Mẫu nói đúng và nhanh quay lại sau 1, 3, 7, 16 ngày…, mẫu sai hoặc chậm quay lại sớm hơn, với câu khác.</p>`,[['Làm lượt nữa','go','hot'],['Chọn phần khác','setup']])}
+   ${weak.length?`<p class="hint">Mẫu còn yếu, sẽ gặp lại nhiều hơn: ${[...new Set(weak.map(x=>esc(slotName(x))))].join('; ')}.</p>`:''}<p class="hint">${hear?'Loại số gõ đúng quay lại sau 1, 3, rồi 7 ngày, loại sai quay lại ngay hôm nay.':'Mẫu nói đúng và nhanh quay lại sau 1, 3, 7, 16 ngày…, mẫu sai hoặc chậm quay lại sớm hơn, với câu khác.'}</p>`,[['Làm lượt nữa','go','hot'],['Chọn phần khác','setup']])}
 
-function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush();else if(T.state==='next')next()}
+function press(){if(T.state==='listen'){if(T.hear)T.hear.finish()}else if(T.state==='speak')X.hush();else if(T.state==='next')next()
+  else if(T.state==='type'&&!byKey()&&R.asking){X.unlock();X.hush();const b=el.querySelector('[data-u=press]');b.innerHTML='■ Nói xong <kbd>Space</kbd>';b.className='btn rec';listen(true,'🎙 Nói đi!')}}   // went to the text box and came back: not timed
 X.pattern=home;
 X.tools.push({id:'pattern',label:'🔁 Đổi câu và số',title:'Đổi câu theo yêu cầu, đọc nhanh số, giờ và giá tiền',open:home,count:()=>dueIn([...IDS.pat,...IDS.say,...IDS.hear])});
 X.spaces.push(()=>{if(el.hidden||!R||!R.live)return false;press();return true});

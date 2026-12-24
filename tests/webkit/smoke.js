@@ -25,8 +25,15 @@ await K.until(()=>played.length&&played[0].ended,'the recording to end',20000);
 must(played[0].len>0.5&&played[0].peak>0.02,'recording played: '+played[0].len.toFixed(1)+' s, peak '+played[0].peak.toFixed(2));
 Talk.stop();
 
+/* a reaction starts a little before the reported end of a voice, but not before something appeared on the screen */
+const first=from=>new Promise(r=>Talk.hear(from,{live(x,ms){Talk.stop();r(ms)},closing(){},done(){},fail:r})),shown=await first(performance.now()),heard=await first(await Talk.speak('Hello there.',1));
+must(shown<150&&heard>=170,'reaction starts at the cue ('+Math.round(shown)+' ms) or at the end of the voice ('+Math.round(heard)+' ms)');
+/* Đổi câu: to the text box and back to the microphone */
+Fake.say=[];Talk.pattern();await K.press('#tPattern','Đổi câu');await K.press('#tPattern','Bắt đầu');await K.until(()=>T.state==='listen','the cue');K.$('ptTxt').focus();must(T.state==='type'&&!T.hear,'text box stops the microphone');
+await wk('click',{sel:'#tPattern [data-u=press]'});await K.until(()=>T.state==='listen'&&T.hear,'the microphone again');done.push('and back');Talk.stop();await K.nap(300);
+
 /* the same conversation once more, then the pages that need saved data */
-if(Talk.redo){await K.press('#tReplay','Diễn lại');await at('tRedo');wide()}
+if(Talk.redo){Talk.show('tReplay');await K.press('#tReplay','Diễn lại');await at('tRedo');wide()}
 Talk.pick();await at('tPick','tPick at the end');await K.press('#tPick','Xem tiến bộ');await at('tStat');wide();Talk.pick();
 must(!Talk.T.state||Talk.T.state==='idle','nothing runs at the end');
 return 'SMOKE OK\n'+[...new Set(done)].join('\n');

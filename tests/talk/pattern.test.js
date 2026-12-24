@@ -48,6 +48,14 @@ test('mistakes by hand, and other right wordings',()=>{
     ["He's sick.",'ba ngày',["he's sick for three days",'he is been sick for 3 days','he was sick for three days'],["he's been sick for 3 days"]],['She has left.','',['did she left','has she leave'],['has she left']],["There's a problem.",'phủ định',['there no problem',"there don't have a problem"],["there's not a problem",'theres no problem']],
     ["I'll be there in a minute.",'',["I'll be there in a hour"],["I'll be there in an hour","I'll be there in an our"]],['Is the store open?','',['do you know is the store open','do you know the store is open'],["do you know if the store's open",'do you know weather the store is open']]]){
     const x=find(b,c);for(const t of no)assert.ok(!ok(x,t),`${b} <- ${t}`);for(const t of yes)assert.ok(ok(x,t),`${b} <- ${t}`)}});
+test("an 's too many is a mistake, unless it sounds the same",()=>{
+  for(const [b,no,yes] of [['I work in a bank.',["she's works in a bank"],['she works in a bank']],['He eats meat.',["he's doesn't eat meat"],["he doesn't eat meat"]],["She's at home.",["is she's at home"],['is she at home']],['I speak a little French.',[],["she's speaks a little French"]]]){
+    const x=all.find(x=>x.base===b);for(const t of no)assert.ok(!ok(x,t),t);for(const t of yes)assert.ok(ok(x,t),t)}});
+test('a time of day may be said with the hour',()=>{const x=find('She gets up in the morning.'),y=find('The train leaves in the evening.');
+  for(const t of ['she gets up at 6 a.m.','she gets up at 6:00 AM','she gets up at six am','she gets up at 6 in the morning'])assert.ok(ok(x,t),t);for(const t of ['the train leaves at 8 p.m.','the train leaves at 8 in the evening'])assert.ok(ok(y,t),t);
+  assert.ok(!ok(x,'she gets up in 6 a.m.'))});
+test('a flight number is never "ten hundred"',()=>{for(const [n,t] of [[1000,'one thousand'],[2000,'two thousand']]){const v={w:'Flight',n};assert.equal(KINDS.room.say(v)[0],'Flight '+t);assert.ok(P.sayOk('room',v,'flight '+n))}});
+test('typed as in Vietnamese',()=>{const d={m:3,d:14},t={h:7,m:30};for(const x of ['tháng 3 ngày 14','ngày 14 tháng 3','14/3'])assert.ok(P.typeOk('date',d,x),x);assert.ok(!P.typeOk('date',d,'tháng 4 ngày 14'));assert.ok(!P.typeOk('date',{m:4,d:3},'tháng 3 ngày 4'));assert.ok(P.typeOk('time',t,'7g30'))});
 test('the model, another right wording, and the closest answer after a miss',()=>{const x=find('I work from home.','ngày mai');
   eq(P.judge(x.ans,x.ans[0]),{ok:true,same:true,best:x.ans[0]});assert.equal(P.judge(x.ans,'tomorrow I am working from home').same,false);
   assert.equal(P.judge(x.ans,'I going to work from home tomorrow').best,"I'm going to work from home tomorrow.");assert.equal(P.judge(x.ans,'').best,x.ans[0])});
@@ -112,3 +120,8 @@ test('a round: full, due and weak skills first and more often, no skill twice in
   const later={};ids.forEach((x,i)=>later[x]={box:3,due:100-i,n:0});assert.ok(count(P.plan(ids,later,5,10,r))[ids.at(-1)]);for(let i=0;i<200;i++){const l=P.plan(ids.slice(0,1+i%8),i%3?items:{},5,10,r);assert.equal(l.length,10)}});
 test('damaged saved data',()=>{const none={items:{},runs:[],pick:{g:'',k:'',dir:'say'}};for(const v of [null,5,'x',[],{},{items:[],runs:{},pick:4},{items:{doesq:null,doq:{box:'1',due:2},gone:{box:1,due:1}},runs:[null,{at:1},{at:1,kind:'x'}],pick:{g:'constructor',k:'toString',dir:7}}])eq(P.readSaved(v),none);
   eq(P.readSaved({items:{doesq:{box:99,due:3},'say:price':{box:1,due:2,n:4}},runs:[{at:1,kind:'pat',react:null}],pick:{g:'do',k:'time',dir:'hear'}}),{items:{doesq:{box:6,due:3,n:0},'say:price':{box:1,due:2,n:4}},runs:[{at:1,kind:'pat',react:null}],pick:{g:'do',k:'time',dir:'hear'}})});
+test('Vietnamese ways to type an amount',()=>{
+  const ok=(n,l,want=true)=>{for(const x of l)assert.equal(!!P.KINDS.big.typed({n,u:'person'},x),want,`${n} <- ${x}`)};
+  ok(1500000,['1tr5','1tr500','1 triệu 500 nghìn','1 triệu 500k','1 triệu rưỡi','1,5 triệu','1.500.000','1 million 500 thousand','1tr5 người']);
+  ok(1500000,['1tr05','1 triệu','1 triệu 50 nghìn','15 triệu','1tr6'],false);ok(30000,['30 nghìn','30k','30 nghìn km']);ok(2500000000,['2 tỷ 500 triệu','2 tỷ rưỡi']);
+});
