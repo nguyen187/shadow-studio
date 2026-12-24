@@ -1,0 +1,32 @@
+/* A quick look at the whole Hội thoại tab in WebKit; how to run it: README. With SETUP=tests/webkit/fake.js: voice, speech
+   recognition and model are simulated. Every pane opens, one conversation of two answers, one recording is played back. */
+const T=Talk.T,done=[],must=(ok,what)=>{if(!ok)throw new Error('wrong: '+what);done.push(what)};
+const at=(pane,what=pane)=>K.until(()=>K.pane()===pane&&K.$(pane).innerText.trim().length>20,what).then(()=>done.push('pane '+what));
+const wide=()=>{if(document.documentElement.scrollWidth>innerWidth)throw new Error('wider than the window: '+K.pane())};
+await wk('look',{w:375,h:812});await K.open();await at('tPick');wide();
+for(const [text,pane] of [['Hỏi nhanh','tFast'],['Bật câu','tBurst'],['Kể 3 lần','tRetell'],['Đổi câu và số','tPattern'],['Tự viết','tMine'],['Kiểm tra micro','tMicro']]){await K.press('#tMore',text);await at(pane);wide();Talk.pick();await at('tPick','tPick again')}
+Talk.openBook();await at('tBook');wide();Talk.pick();
+
+/* one conversation */
+const card=K.card('Đặt phòng khách sạn');Fake.say=['I want two room','Is breakfast included',''];
+await wk('click',{sel:card});await at('tPrep');wide();await K.press('#tPrep','Bắt đầu');await at('tRun');
+await K.until(()=>T.turns.length===2&&T.state==='listen','two answers',40000);wide();
+must(T.turns.every(t=>t.react>0.3&&t.react<1.2),'reaction time measured: '+T.turns.map(t=>t.react.toFixed(2)).join(', '));
+await K.press('#tRun','Kết thúc');await at('tDone');wide();
+await K.until(()=>/I want two rooms/.test(K.$('tDone').innerText),'the correction');done.push('correction shown');
+must(JSON.parse(localStorage.getItem('studio:talkfix')||'[]').length===1,'correction saved');
+
+/* one recording: count what is really played, and how loud it is before the mute */
+const played=[],start=AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start=function(w,from,len){if(len&&this.buffer){const d=this.buffer.getChannelData(0),r=this.buffer.sampleRate;let p=0;for(let i=Math.floor(from*r);i<Math.min(d.length,(from+len)*r);i++)p=Math.max(p,Math.abs(d[i]));const x={len,peak:p,ended:false};this.addEventListener('ended',()=>x.ended=true);played.push(x)}return start.apply(this,arguments)};
+await K.press('#tDone','Nghe lại');await at('tReplay');wide();
+await wk('click',{sel:[...document.querySelectorAll('#tReplay .msg.me button')].find(b=>b.getClientRects().length)});
+await K.until(()=>played.length&&played[0].ended,'the recording to end',20000);
+must(played[0].len>0.5&&played[0].peak>0.02,'recording played: '+played[0].len.toFixed(1)+' s, peak '+played[0].peak.toFixed(2));
+Talk.stop();
+
+/* the same conversation once more, then the pages that need saved data */
+if(Talk.redo){await K.press('#tReplay','Diễn lại');await at('tRedo');wide()}
+Talk.pick();await at('tPick','tPick at the end');await K.press('#tPick','Xem tiến bộ');await at('tStat');wide();Talk.pick();
+must(!Talk.T.state||Talk.T.state==='idle','nothing runs at the end');
+return 'SMOKE OK\n'+[...new Set(done)].join('\n');

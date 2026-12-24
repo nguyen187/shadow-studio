@@ -10,16 +10,17 @@ import WebKit
      await wk('type',{text:'hello'})
      await wk('snap',{name:'pick'})     a picture in OUT; full: true for the whole page
      await wk('look',{w:375,h:812,dark:true})
-     await wk('next',{how:'close'})     before the next script: 'reload' (usual), 'close' (closes the page and opens a new one), 'wipe' (also deletes what it saved)
+     await wk('next',{how:'close'})     before the next script: 'reload' (usual), 'close' (closes the page and opens a new one), 'wipe' (also deletes what it saved), 'self' (the page will load itself again)
    Settings (environment): W, H, DARK=1, OUT=folder for pictures, SETUP=files that run before the page (a:b), LIMIT=seconds (170),
-     STORE=a UUID: keeps saved data for the next run; DROP=1 deletes that store at the end. Without STORE nothing is written to disk.
+     STORE=a UUID: keeps saved data for the next run; delete it with: wk drop <UUID>. Without STORE nothing is written to disk.
    Exit code: 0 good, 1 a script failed, 2 time is up, 3 console errors or rejected promises.
    Silent on purpose, three times: the page's own volume is forced to 0, WebKit's page is muted, and the speech engine gets volume 0. */
 let env = ProcessInfo.processInfo.environment
 let args = Array(CommandLine.arguments.dropFirst())
 let scripts = args.dropFirst().filter { $0.hasSuffix(".js") }, last = args.last.flatMap { $0.hasSuffix(".png") ? $0 : nil }
 let url = URL(string: args.first ?? "") ?? URL(string: "about:blank")!
-if scripts.isEmpty || url.scheme == "about" { print("wk <url> <script.js>... [last.png]"); exit(1) }
+let drop = args.count == 2 && args[0] == "drop" ? UUID(uuidString: args[1]) : nil
+if drop == nil && (scripts.isEmpty || url.scheme == "about") { print("wk <url> <script.js>... [last.png]"); exit(1) }
 setvbuf(stdout, nil, _IOLBF, 0)
 
 /* ---------- silence ---------- */
@@ -36,14 +37,14 @@ const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=funct
 /* never the real microphone, speech recognition or model: SETUP may put its own in their place */
 class NoSR{start(){setTimeout(()=>{this.onerror&&this.onerror({error:'not-allowed'});this.onend&&this.onend()},0)}stop(){}abort(){}}
 window.SpeechRecognition=window.webkitSpeechRecognition=NoSR;
-if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('no microphone here','NotAllowedError')};
+if(window.MediaDevices)MediaDevices.prototype.getUserMedia=async()=>{throw new DOMException('no microphone here','NotAllowedError')};
 const real=window.fetch;window.fetch=function(u,o){if(/\\/api\\/talk/.test(String(u&&u.url||u)))return Promise.resolve(new Response('{"error":"off"}',{status:503,headers:{'Content-Type':'application/json'}}));return real.call(this,u,o)};
 window.wk=(op,o)=>{o={...o};if(o.sel){const e=typeof o.sel==='string'?document.querySelector(o.sel):o.sel;if(!e)return Promise.reject(new Error('nothing at '+o.sel));e.scrollIntoView({block:'nearest'});const r=e.getClientRects()[0];if(!r)return Promise.reject(new Error('not visible: '+(e.id||e.outerHTML.slice(0,80))));
   o.x=r.left+(o.dx??r.width/2);o.y=r.top+(o.dy??r.height/2);const t=document.elementFromPoint(o.x,o.y);if(!t||!(e===t||e.contains(t)||t.contains(e)))return Promise.reject(new Error('covered: '+(e.id||e.outerHTML.slice(0,80))+' by '+(t&&t.outerHTML.slice(0,80))));delete o.sel}
   return webkit.messageHandlers.wk.postMessage({op,...o})};
 const say=(k,a)=>webkit.messageHandlers.wk.postMessage({op:'log',kind:k,text:a.map(x=>x instanceof Error?x.name+': '+x.message+' '+(x.stack||'').split('\\n').slice(0,3).join(' | '):typeof x==='object'?JSON.stringify(x):String(x)).join(' ')});
 for(const k of ['error','warn']){const f=console[k];console[k]=function(...a){say(k,a);return f.apply(this,a)}}
-addEventListener('error',e=>say('error',[e.message?e.message+' '+(e.filename||'')+':'+e.lineno:'could not load '+(e.target&&(e.target.src||e.target.href))]),true);
+addEventListener('error',e=>/youtube/.test(e.target&&e.target.src||'')||say('error',[e.message?e.message+' '+(e.filename||'')+':'+e.lineno:'could not load '+(e.target&&(e.target.src||e.target.href))]),true);
 addEventListener('unhandledrejection',e=>say('error',['unhandled rejection',e.reason]));
 })();
 """
@@ -85,7 +86,7 @@ final class Run: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHa
         self.win = Win(contentRect: v.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         self.win.isReleasedWhenClosed = false; self.win.ignoresMouseEvents = true; self.win.collectionBehavior = [.transient, .ignoresCycle]; self.win.hasShadow = false
         self.win.setFrameOrigin(NSPoint(x: left - 20000, y: 0)); self.win.orderBack(nil) }
-      self.look(); self.win.contentView = v; self.win.makeFirstResponder(v)
+      self.look(); self.win.contentView = v; self.look(); self.win.makeFirstResponder(v)
       NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: self.win)
       v.load(URLRequest(url: url)) } }
   func look() { win.appearance = NSAppearance(named: dark ? .darkAqua : .aqua); win.setContentSize(NSSize(width: w, height: h)); web.frame = NSRect(x: 0, y: 0, width: w, height: h) }
@@ -99,6 +100,7 @@ final class Run: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHa
       self.at += 1; if self.at < scripts.count && !self.bad { self.again() } else { self.finish() } } }
   func again() {
     let go = how; how = "reload"
+    if go == "self" { busy = false; return }
     if go == "reload" { busy = false; web.reload(); return }
     let v = web!; let sel = NSSelectorFromString("_tryClose")   // as when a tab is closed: pagehide runs
     if v.responds(to: sel) { _ = v.perform(sel) } else { print("no _tryClose") }
@@ -110,19 +112,18 @@ final class Run: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHa
     let end = {
       if self.errors > 0 { print("\(self.errors) console error(s)") }
       let code: Int32 = self.bad ? 1 : self.errors > 0 ? 3 : 0
-      guard env["DROP"] == "1", let id = env["STORE"].flatMap({ UUID(uuidString: $0) }) else { exit(code) }
-      self.win.contentView = nil; self.web = nil
-      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { WKWebsiteDataStore.remove(forIdentifier: id) { e in if let e { print("store not deleted:", e.localizedDescription) }; exit(code) } } }
+      exit(code) }
     if let last { snap(last, false) { _ in end() } } else { end() } }
 
+  func shot(_ file: String, _ then: @escaping (String?) -> Void) { web.takeSnapshot(with: nil) { img, e in
+    guard let t = img?.tiffRepresentation, let b = NSBitmapImageRep(data: t), let d = b.representation(using: .png, properties: [:]) else { return then("no picture \(e.map { "\($0)" } ?? "")") }
+    do { try d.write(to: URL(fileURLWithPath: file)); then(nil) } catch { then("\(error)") } } }
   func snap(_ file: String, _ full: Bool, _ then: @escaping (String?) -> Void) {
-    let take = { (back: @escaping () -> Void) in self.web.takeSnapshot(with: nil) { img, e in
-      guard let t = img?.tiffRepresentation, let b = NSBitmapImageRep(data: t), let d = b.representation(using: .png, properties: [:]) else { back(); then("no picture \(e.map { "\($0)" } ?? "")"); return }
-      do { try d.write(to: URL(fileURLWithPath: file)); back(); then(nil) } catch { back(); then("\(error)") } } }
-    if !full { take {}; return }
+    if !full { return shot(file, then) }
     web.evaluateJavaScript("document.documentElement.scrollHeight") { r, _ in
       let old = self.h; self.h = min(max(old, (r as? Int) ?? old), 6000); self.look()
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { take { self.h = old; self.look() } } } }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        self.shot(file) { why in self.h = old; self.look(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { then(why) } } } } }
   func mouse(_ x: Double, _ y: Double, _ n: Int) {
     let p = NSPoint(x: x, y: Double(web.frame.height) - y), t = ProcessInfo.processInfo.systemUptime
     func e(_ k: NSEvent.EventType, _ c: Int) -> NSEvent { NSEvent.mouseEvent(with: k, location: p, modifierFlags: [], timestamp: t, windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: c, pressure: k == .leftMouseDown ? 1 : 0)! }
@@ -153,6 +154,7 @@ final class Run: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHa
   func webViewWebContentProcessDidTerminate(_ v: WKWebView) { print("the page crashed"); exit(1) }
 }
 let app = NSApplication.shared; app.setActivationPolicy(.accessory)
-let run = Run(); run.open()
+let run = Run()
+if let drop { WKWebsiteDataStore.remove(forIdentifier: drop) { e in print(e?.localizedDescription ?? "deleted"); exit(e == nil ? 0 : 1) } } else { run.open() }
 DispatchQueue.main.asyncAfter(deadline: .now() + (Double(env["LIMIT"] ?? "") ?? 170)) { print("TIMEOUT"); exit(2) }
 app.run()

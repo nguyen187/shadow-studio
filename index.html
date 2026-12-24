@@ -1234,6 +1234,8 @@ function micWarn(kind){
   if(!kind){el.hidden=true;return}
   el.innerHTML=inClaude
     ?`🎙 Khung trình duyệt trong app Claude không cho dùng micro, nên không ghi âm được ở đây. Mở Shadow Studio bằng Brave (hoặc Chrome): <code>${esc(url)}</code>`
+    :kind==='denied'&&/Version\/.* Safari\//.test(navigator.userAgent)
+    ?'🎙 Micro đang bị chặn cho trang này. Mở menu <b>Safari → Cài đặt cho localhost…</b>, chọn <b>Micro: Cho phép</b>, rồi tải lại trang.'
     :kind==='denied'
     ?`🎙 Micro đang bị chặn cho trang này. Bấm biểu tượng bên trái thanh địa chỉ (ổ khoá / cài đặt trang), chọn <b>Microphone: Allow</b>, rồi tải lại trang.`
     :`🎙 Không mở được micro. Kiểm tra micro đã cắm, không bị app khác dùng, và macOS đã cho trình duyệt dùng micro (System Settings → Privacy & Security → Microphone).`;
@@ -1254,7 +1256,7 @@ const h=location.hash.slice(1);
 if(/^[\w-]{11}$/.test(h))openVideo(h);else{const r=LS.get('studio:recent',[]);if(r[0])openVideo(r[0]);else{$('libBox').hidden=false;$('libBtn').setAttribute('aria-expanded','true');renderLib();render()}}
 }
 </script>
-<script src="talk-scenarios.js"></script><script src="talk-logic.js"></script><script src="talk-local.js"></script><script src="talk-voice.js"></script><script src="talk.js"></script><script src="talk-review.js"></script><script src="talk-check.js"></script><script src="talk-drill.js"></script><script src="talk-replay.js"></script><script src="talk-help.js"></script><script src="talk-better.js"></script><script src="talk-burst.js"></script><script src="talk-retell.js"></script><script src="talk-pattern.js"></script><script src="talk-stat.js"></script><script src="talk-backup.js"></script>
+<script src="talk-scenarios.js"></script><script src="talk-logic.js"></script><script src="talk-local.js"></script><script src="talk-voice.js"></script><script src="talk.js"></script><script src="talk-review.js"></script><script src="talk-check.js"></script><script src="talk-drill.js"></script><script src="talk-replay.js"></script><script src="talk-redo.js"></script><script src="talk-help.js"></script><script src="talk-better.js"></script><script src="talk-burst.js"></script><script src="talk-retell.js"></script><script src="talk-pattern.js"></script><script src="talk-stat.js"></script><script src="talk-backup.js"></script>
 <script src="https://www.youtube.com/iframe_api"></script>
 <div id="scanWrap" class="scanw" hidden></div>
 </body></html>

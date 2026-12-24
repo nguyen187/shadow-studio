@@ -497,7 +497,8 @@ function atPoint(x,y){
 /* ---------- the popover ---------- */
 let P=null;   // {l: line, w: word in it, key, s: sentence, name, r: entry, state, ctx, home, keys}
 const pop=document.createElement('div');pop.className='hpop';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Nghĩa của từ');talk.append(pop);
-const mark=r=>{try{if(r)CSS.highlights.set('hp',new Highlight(r));else CSS.highlights.delete('hp')}catch(e){}};
+let lit=null;   // only a changed range is set again: Safari stops painting a highlight that is replaced all the time
+const mark=r=>{if(r&&lit&&['startContainer','startOffset','endContainer','endOffset'].every(k=>r[k]===lit[k]))return;lit=r;try{if(r)CSS.highlights.set('hp',new Highlight(r));else CSS.highlights.delete('hp')}catch(e){}};
 function close(back){if(!P)return;const h=P.home;clearInterval(P.tick);clearTimeout(P.late);clearTimeout(P.wait);P=null;const inside=pop.contains(document.activeElement);pop.hidden=true;mark(null);if((back||inside)&&h&&h.isConnected)h.focus({preventScroll:true})}
 /* Follows its word, whose line may still be growing. */
 function place(){

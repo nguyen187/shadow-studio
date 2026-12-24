@@ -98,7 +98,7 @@ X.hush=()=>tHush();
 function tHush(){try{speechSynthesis.cancel()}catch(e){}if(T.hush)T.hush()}
 try{speechSynthesis.getVoices()}catch(e){}   // Safari and Chrome load the voices late: ask early
 /* Safari only lets a page talk and hear after a click: use the click on Bắt đầu for both. */
-const tUnlock=X.unlock=()=>{try{const u=new SpeechSynthesisUtterance('.');u.volume=0;speechSynthesis.speak(u)}catch(e){}
+const tUnlock=X.unlock=()=>{if(!T.voiced||T.mute)try{const u=new SpeechSynthesisUtterance('.');u.volume=0;speechSynthesis.speak(u)}catch(e){}   // once a voice was heard this is not needed, and in Safari it delays the next sentence by 0.6 s
   try{const ac=rec.ac||(rec.ac=new AudioContext());if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
 /* Says one text. Resolves with the time the voice really ended, or 0 when that is unknown (interrupted, no sound). */
 const tSpeak=X.speak=(text,rate)=>new Promise(res=>{
@@ -111,7 +111,7 @@ const tSpeak=X.speak=(text,rate)=>new Promise(res=>{
     if(!began&&n-t0>(T.mute?800:4000)){try{S.cancel()}catch(e){}end(0);if(!T.mute)toast('Trình duyệt không phát được tiếng. Kiểm tra âm lượng, hoặc bấm 🔊.');T.mute=true}
     else if(n-t0>max){try{S.cancel()}catch(e){}end(0)}},100);
   const go=()=>{if(over)return;try{const u=T.utt=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=rate||0.95;const v=enVoice();if(v)u.voice=v;   // T.utt: an utterance nobody holds can lose its end event
-    u.onstart=()=>{began=began||now()};u.onend=()=>{if(began)T.mute=false;end(began?now():0)};u.onerror=()=>end(0);if(S.paused)S.resume();S.speak(u)}catch(e){end(0)}};
+    u.onstart=()=>{began=began||now()};u.onend=()=>{if(began){T.mute=false;T.voiced=true}end(began?now():0)};u.onerror=()=>end(0);if(S.paused)S.resume();S.speak(u)}catch(e){end(0)}};
   if(S.speaking||S.pending){S.cancel();setTimeout(go,80)}else go()});   // Safari drops a speak() that directly follows cancel()
 
 /* ---------- speech in ---------- */
@@ -122,7 +122,9 @@ const tMeter=X.meter=()=>{try{const ac=rec.ac||(rec.ac=new AudioContext());if(ac
 const tCal=()=>{const c=LS.get('studio:talkmic',null),t=rec.stream&&rec.stream.getAudioTracks()[0];return c&&c.cal&&t&&t.label===c.label&&[c.cal.thr,c.cal.ratio,c.cal.lead].every(Number.isFinite)?c.cal:null};
 /* Listens for one turn, until a silence once words were heard (endWait decides how long) or T.hear.finish().
    live(words, ms, loud, left): left runs from 1 to 0 while the turn is about to end. done(words, reaction, fluency, raw). */
+const TAIL=170;   // ms. Every voice of the Mac ends with about 0.2 s of silence, and the browser reports the end after it (measured with 6 voices, 2 speeds): the learner heard the end earlier
 const tHear=X.hear=async(from,{live,done,fail,closing,voice,hold})=>{   // voice: keep the recording of this turn (talk-replay.js). hold: silence does not end it, only finish() (or 4 minutes)
+  if(from){const v=enVoice();if(!v||v.localService!==false)from-=TAIL}
   const k=T.tok;if(!SR)return fail('Trình duyệt này không nhận dạng giọng nói. Gõ câu trả lời, hoặc mở bằng Safari/Chrome.');
   const ok=await getMic();if(k!==T.tok)return;
   if(!ok)return fail('Không dùng được micro. Cho phép micro cho trang này (Safari: menu Safari → Cài đặt cho localhost → Micro), hoặc gõ câu trả lời.');
@@ -306,9 +308,9 @@ async function tFinish(){
   D.innerHTML=`<h2>${esc(s.vi)}: ${done}/${s.goals.length} mục tiêu</h2><div class="tsum"><div><b>${avg!=null?s1(avg):'–'}</b>trung bình trước khi mở miệng${avg!=null&&old?` (lần trước ${s1(old.react)})`:''}</div>${T.target&&rs.length?`<div><b>${hit}/${rs.length}</b>lượt kịp ${s1(T.target)}</div>`:''}${fl&&fl.wpm?`<div><b>${fl.wpm}</b>từ mỗi phút khi đang nói</div>`:''}${fl?`<div><b>${fl.pauses}</b>lần ngừng hơn 1 giây giữa câu${fl.pauses?` (lâu nhất ${s1(fl.longest/1000)})`:''}</div>`:''}<div><b>${T.turns.length}</b>lượt nói${fl&&fl.turns<spoken?` (đo được tốc độ ở ${fl.turns})`:''}</div><div><b>${bad.length}</b>câu nên sửa</div></div>`+
    (X.chart?X.chart(tHist(s.id),'Phản xạ ở tình huống này'):'')+
    (bad.length?`<p style="margin:14px 0 0"><b>Nghe rồi nói lại từng câu cho trơn miệng:</b></p><ol class="tfix">${bad.map(t=>`<li><span lang="en">${tMark(t)}</span> ${say(t.better)}<br><span class="hint">Bạn nói: ${esc(t.said)}${t.why?` · ${esc(t.why)}`:''}</span></li>`).join('')}</ol>`:'')+(X.bt?'<div id="btNat"></div>':'')+
-   `<p class="hint">${T.engine==='claude'?'Câu sửa do Claude viết.':'Câu sửa do model nhỏ chạy trên máy bạn viết, đôi khi bỏ sót lỗi hoặc sửa sai.'} Máy cũng có thể nghe nhầm lời bạn.</p><div class="row">${next?`<button class="btn hot" data-a="fast">Nói lại nhanh hơn (trong ${s1(next)})</button>`:''}<button class="btn${next?'':' hot'}" data-a="again">Nói lại tình huống này</button>${X.replay?'<button class="btn" data-a="replay">🔁 Nghe lại cả cuộc</button>':''}${bad.length&&X.drill?'<button class="btn" data-a="drill">Luyện câu sai</button>':''}<button class="btn" data-a="other">Tình huống khác</button></div>`;
+   `<p class="hint">${T.engine==='claude'?'Câu sửa do Claude viết.':'Câu sửa do model nhỏ chạy trên máy bạn viết, đôi khi bỏ sót lỗi hoặc sửa sai.'} Máy cũng có thể nghe nhầm lời bạn.</p><div class="row">${next?`<button class="btn hot" data-a="fast">Nói lại nhanh hơn (trong ${s1(next)})</button>`:''}<button class="btn${next?'':' hot'}" data-a="again">Nói lại tình huống này</button>${X.replay?'<button class="btn" data-a="replay">🔁 Nghe lại cả cuộc</button>':''}${X.redo?'<button class="btn" data-a="redo">🔄 Diễn lại</button>':''}${bad.length&&X.drill?'<button class="btn" data-a="drill">Luyện câu sai</button>':''}<button class="btn" data-a="other">Tình huống khác</button></div>`;
   T.sc=null;tShow('tDone');
-  D.onclick=e=>{const a=(e.target.closest('[data-a]')||{dataset:{}}).dataset.a;if(a==='fast')tStart(s.id,next);else if(a==='again')tStart(s.id);else if(a==='other')tPick();else if(a==='replay')X.replay(at,()=>tShow('tDone'));else if(a==='drill')X.drill(bad.map(t=>t.better))};
+  D.onclick=e=>{const a=(e.target.closest('[data-a]')||{dataset:{}}).dataset.a;if(a==='fast')tStart(s.id,next);else if(a==='again')tStart(s.id);else if(a==='other')tPick();else if(a==='replay')X.replay(at,()=>tShow('tDone'));else if(a==='redo')X.redo(at,()=>tShow('tDone'));else if(a==='drill')X.drill(bad.map(t=>t.better))};
   if(X.bt)X.bt.natural($('btNat'),{msgs:T.msgs,turns:T.turns,sc:s});
   if(X.onDone)X.onDone()}
 window.addEventListener('pagehide',()=>{if(isTalk()){tPause();tStop()}});

@@ -55,3 +55,6 @@ body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none
 .pt-l{align-items:center}.pt-l .hint{flex:0 0 64px}.pt-r{margin:14px 0;padding-left:20px;line-height:1.5}.pt-r li{margin:8px 0}
 #tPattern .card span{display:block;font-size:14px;color:var(--mut)}
 @media(max-width:560px){.pt-l .hint{flex-basis:100%}}
+/* talk-redo.js: Diễn lại */
+#talk #rdC{height:min(34vh,340px)}.rdh p{margin:10px 0 0;line-height:1.5}#talk .rds{opacity:.6}.rdl{list-style-position:outside}.rdl li{padding:4px 6px;border-radius:8px}.rdl li.now{outline:3px solid var(--co)}.rdl .say{margin:2px 0}.rdt{font-size:15px}.rdt b{color:var(--ink)}.rdt .ok{color:var(--ok);font-weight:600}.rdn{color:var(--warn)}
+.tgrp{display:flex;gap:4px 12px;align-items:baseline;margin:8px 0}.tgrp>.hint{flex:0 0 62px;font-weight:600}.tgrp .row{margin:0;flex:1}.tgrp .btn{min-height:38px;padding:0 13px;font-size:15px}@media(max-width:560px){.tgrp{flex-direction:column}.tgrp>.hint{flex:none}}

@@ -194,7 +194,7 @@ async function play(list){X.unlock();X.stop();const r=R,k=T.tok,gone=()=>k!==T.t
 
 /* ---------- buttons and keys ---------- */
 const press=()=>{if(T.state==='listen'&&T.hear)T.hear.finish()};
-X.tools.push({id:'retell',label:'⏱ Kể 3 lần',title:'Kể một chuyện 3 lần, mỗi lần ít thời gian hơn',open});
+X.tools.push({id:'retell',label:'⏱️ Kể 3 lần',title:'Kể một chuyện 3 lần, mỗi lần ít thời gian hơn',open});
 X.spaces.push(()=>{if(box.hidden||!R)return false;const s=R.stage;if(s==='round')press();else if(/^(prep|pause|redo)$/.test(s)){X.unlock();round()}else if(R.playing)halt();else return false;return true});
 box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||e.detail>1)return;const d=b.dataset;
   if(d.say){if(R&&R.playing)halt();return}   // talk.js reads it aloud

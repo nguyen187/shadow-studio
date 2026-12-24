@@ -32,7 +32,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=L;
 if(typeof window!=='undefined'&&window.Talk){
 const {$,esc,LS,isTalk}=window.Studio,X=window.Talk,{T,s1}=X,{readHist}=window.TalkLogic;
 const KEY='studio:talkday',days=()=>readDays(LS.get(KEY,{})),today=()=>dayOf(Date.now());
-const PANE={tRun:'talk',tPrep:'talk',tDone:'talk',tReplay:'talk',tFast:'fast',tBurst:'burst',tRetell:'retell',tPattern:'pattern',tBook:'book',tWords:'words'};
+const PANE={tRun:'talk',tPrep:'talk',tDone:'talk',tReplay:'talk',tRedo:'talk',tFast:'fast',tBurst:'burst',tRetell:'retell',tPattern:'pattern',tBook:'book',tWords:'words'};
 const NAME={talk:'Hội thoại',fast:'Hỏi nhanh đáp nhanh',burst:'Bật câu',retell:'Kể 3 lần',pattern:'Đổi câu và số',book:'Sổ câu sai',words:'Từ đã tra'};
 /* One second of practice for every second in which the app listens, speaks or gets the next line. */
 let typed=0;$('talk').addEventListener('input',()=>typed=Date.now());   // answering by typing is practice too

@@ -112,7 +112,7 @@ function clipRange(at,sound,firstAt,lastAt){const s=Math.min(sound||Infinity,fir
 /* A finished conversation as lines in the order they were said. */
 function talkLines(msgs,turns){const out=[];let i=0;for(const m of msgs){
   if(m.role==='assistant'){if(word(m.content))out.push({text:m.content})}
-  else if(m.role==='user'&&turns[i]){const t=turns[i++],c=t.clip;out.push({me:true,text:t.said,react:t.react??null,better:t.better||'',clip:obj(c)&&word(c.id)&&num(c.from)&&num(c.to)?{id:c.id,from:c.from,to:c.to}:null})}}
+  else if(m.role==='user'&&turns[i]){const t=turns[i++],c=t.clip;out.push({me:true,text:t.said,react:t.react??null,better:t.better||'',clip:obj(c)&&word(c.id)&&num(c.from)&&num(c.to)?{id:c.id,from:c.from,to:c.to}:null,...(obj(t.fl)?{fl:t.fl}:{})})}}
   return out}
 
 const L={pairs,draftMine,clipRange,talkLines,readRuns,readHist,readFix,readMine,readOpen,isFix,isMine,skipped,questionList,pickFixes,nextTarget,startTarget,tStrip,tHold,tSentence,endWait,SHORT,LONG,Sound,fluencySum,pct,calibrate,grade,schedule,DAYS};

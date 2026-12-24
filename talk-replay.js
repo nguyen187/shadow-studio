@@ -40,7 +40,7 @@ async function playClip(c,k){
       const end=()=>{if(over)return;over=true;clearTimeout(t);if(T.hush===hush)T.hush=null;try{n.stop()}catch(e){}n.disconnect();res(true)},hush=T.hush=end,t=setTimeout(end,len*1000+1500);
       n.onended=end;n.start(0,from,Math.max(0.2,len))})}
   catch(e){return false}}
-X.playClip=(c,k=T.tok)=>playClip(c,k);X.dropClips=dropClips;
+X.playClip=(c,k=T.tok)=>playClip(c,k);X.dropClips=dropClips;X.talks=talks;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let R=null;   // the open conversation: {t, i: line to go on from, on}
 const pane=()=>$('tReplay');
@@ -60,7 +60,7 @@ X.replay=async(at,back)=>{
   const t=(last&&last.at===at?last:null)||(await talks()).find(x=>x.at===at);if(!t)return toast('Không tìm thấy bản ghi của cuộc này.');
   X.stop();R={t,i:0,on:false,back};const fixes=t.lines.some(x=>x.better),mine=t.lines.filter(x=>x.me);
   pane().innerHTML=`<h2>Nghe lại: ${esc(t.vi)}</h2><p class="hint" style="margin:6px 0">${when(t.at)} · ${mine.length} lượt nói. Lời bạn là giọng thật đã thu${mine.some(x=>!x.clip)?' (lượt gõ chữ do máy đọc)':''}, lời máy được đọc lại. Bấm ▶ ở một câu để nghe từ câu đó.</p>
-   <div class="row"><button class="btn hot" data-r="play"></button><button class="btn" data-r="top" hidden>Từ đầu</button>${fixes?`<label class="hint"><input type="checkbox" id="rFix"${LS.get('studio:talkrfix',false)?' checked':''}> Đọc thêm câu đúng sau câu sai</label>`:''}<button class="btn" data-r="back">Quay lại</button></div>
+   <div class="row"><button class="btn hot" data-r="play"></button><button class="btn" data-r="top" hidden>Từ đầu</button>${fixes?`<label class="hint"><input type="checkbox" id="rFix"${LS.get('studio:talkrfix',false)?' checked':''}> Đọc thêm câu đúng sau câu sai</label>`:''}${X.canRedo&&X.canRedo(t)?'<button class="btn" data-r="redo">🔄 Diễn lại</button>':''}<button class="btn" data-r="back">Quay lại</button></div>
    <div class="chat">${t.lines.map((x,i)=>`<div class="msg ${x.me?'me':'ai'}" data-l="${i}"><span lang="en">${esc(x.text)}</span> <button class="btn say" data-from="${i}" aria-label="Nghe từ câu này">▶</button>${x.me&&(x.react!=null||!x.clip)?`<small>${x.clip?'':'không có bản ghi'}${x.react!=null?`${x.clip?'':' · '}mở miệng sau ${s1(x.react)}`:''}</small>`:''}${x.better?`<small>→ <span lang="en">${esc(x.better)}</span></small>`:''}</div>`).join('')}</div>`;
   X.show('tReplay');draw()};
 
@@ -72,7 +72,7 @@ async function list(){
   X.show('tReplay')}
 pane().addEventListener('change',e=>{if(e.target.id==='rFix')LS.set('studio:talkrfix',e.target.checked)});
 pane().addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.r==='play')R.on?halt():play(R.i);else if(d.r==='top')play(0);else if(d.from)play(+d.from);
+  if(d.r==='play')R.on?halt():play(R.i);else if(d.r==='top')play(0);else if(d.r==='redo'){const {t,back}=R;X.redo(t.at,()=>X.replay(t.at,back))}else if(d.from)play(+d.from);
   else if(d.r==='back'){const back=R&&R.back;X.stop();const o=!!R;R=null;back?back():o?list():X.pick()}
   else if(d.open)X.replay(+d.open);
   else if(d.del){if(!d.sure){d.sure=1;b.textContent='Xoá hẳn?';return}
@@ -80,5 +80,5 @@ pane().addEventListener('click',async e=>{const b=e.target.closest('button');if(
     try{await DB('talks','readwrite',s=>s.delete(t.at));await dropClips(clipIds(t))}catch(x){toast('Không xoá được.')}list()}});
 X.spaces.push(()=>{if(pane().hidden||!R)return false;R.on?halt():play(R.i);return true});
 /* The button on the first screen, once there is something to hear. */
-const pick=X.onPick;X.onPick=()=>{if(pick)pick();talks().then(l=>{const m=$('tMore');if(!l.length||m.querySelector('[data-talks]'))return;const b=document.createElement('button');b.className='btn';b.dataset.talks='';b.textContent=`🔁 Nghe lại cuộc đã nói (${l.length})`;b.onclick=e=>{e.stopPropagation();list()};(m.querySelector('.row')||m).append(b)})};
+const pick=X.onPick;X.onPick=()=>{if(pick)pick();talks().then(l=>{const m=$('tMore');if(!l.length||m.querySelector('[data-talks]'))return;const b=document.createElement('button');b.className='btn';b.dataset.talks='';b.textContent=`🔁 Nghe lại cuộc đã nói (${l.length})`;b.onclick=e=>{e.stopPropagation();list()};(m.querySelector('[data-g=review] .row')||m).append(b)})};
 }
