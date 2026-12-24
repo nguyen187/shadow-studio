@@ -40,10 +40,12 @@ window.SpeechRecognition=window.webkitSpeechRecognition=SR;
 const FIX=[['I want two room','I want two rooms.','plural','Tôi muốn hai phòng.','Hai phòng thì room thêm s.'],['she don\'t like coffee','She doesn\'t like coffee.','agreement','Cô ấy không thích cà phê.','She đi với doesn\'t.'],['I go there yesterday','I went there yesterday.','tense','Hôm qua tôi đã đến đó.','Yesterday thì dùng went.']];
 const fix=t=>FIX.find(f=>f[0].toLowerCase()===t.toLowerCase().replace(/[.?!]$/,''));F.fix=FIX;
 F.replies=['Sure, I can help you with that. What day would you like to arrive?','Of course. That is one hundred and twenty dollars a night, Mr. Lee. Is that all right?','Great. Can I have your name, please?','Thank you very much. Your booking is ready. Goodbye!'];
+F.guess=()=>({guesses:[],say:'What do you use it for?'});   // Nói vòng: the test puts its own guesser here; it gets what the model would get
 const QS=['What did you eat this morning?','Where do you live?','Do you like coffee?','How do you go to work?','When do you wake up?','Why do you learn English?','What is your favorite food?','Who do you call most often?'];
 function answer(b){
   const f=b.format&&b.format.properties||{},last=b.messages[b.messages.length-1].content,k=Object.keys(f),g=k.filter(x=>/^g\d$/.test(x));
   if(g.length){const n=last.split('\n').length;return Object.fromEntries(g.map(x=>[x,n>=F.goalsAt+ +x[1]]))}
+  if(f.guesses){const g=F.guess(last,b);return{fits:g.guesses,...g}}
   if(f.questions)return{questions:QS};
   if(f.answers)return{answers:last.split('\n').map((l,i)=>{const said=l.replace(/^.*Answer: /,''),x=fix(said);return{n:i+1,better:x?x[1]:said,why:x?x[4]:'',vi:x?x[3]:'',type:x?x[2]:''}})};
   if(f.turns){const l=last.split('\n').map(x=>/^Learner \[(\d+)\]: (.*)/.exec(x)).filter(Boolean)[0];return{turns:l?[{n:+l[1],said:l[2],better:'Could you '+l[2].replace(/^i would like (to )?/i,'help me ')+'?',note:'Hỏi như thế này nghe lịch sự hơn.',vi:'Bạn giúp tôi việc này được không?'}]:[]}}

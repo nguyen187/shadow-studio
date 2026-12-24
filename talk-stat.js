@@ -4,7 +4,7 @@
 {
 /* ---------- what only computes ---------- */
 const DAY=864e5,dayOf=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4)/DAY)},num=x=>typeof x==='number'&&isFinite(x);
-const KINDS=['talk','fast','burst','retell','pattern','ask','book','words'];
+const KINDS=['talk','fast','burst','retell','pattern','ask','round','book','words'];
 /* Whatever was saved -> {day: {kind: seconds}}, the newest 400 days. */
 function readDays(v){const o={};if(!v||typeof v!=='object'||Array.isArray(v))return o;
   for(const d of Object.keys(v).filter(d=>/^\d{5}$/.test(d)).sort().slice(-400)){const x=v[d],y={};if(x&&typeof x==='object')for(const k of KINDS)if(num(x[k])&&x[k]>0)y[k]=Math.min(86400,x[k]);if(Object.keys(y).length)o[d]=y}return o}
@@ -37,8 +37,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=L;
 if(typeof window!=='undefined'&&window.Talk){
 const {$,esc,LS,isTalk}=window.Studio,X=window.Talk,{T,s1}=X,{readHist}=window.TalkLogic,readRedo=X.readRedo||(()=>({}));
 const KEY='studio:talkday',days=()=>readDays(LS.get(KEY,{})),today=()=>dayOf(Date.now());
-const PANE={tRun:'talk',tPrep:'talk',tDone:'talk',tReplay:'talk',tRedo:'talk',tFast:'fast',tBurst:'burst',tRetell:'retell',tPattern:'pattern',tAsk:'ask',tBook:'book',tWords:'words'};
-const NAME={talk:'Hội thoại',fast:'Hỏi nhanh đáp nhanh',burst:'Bật câu',retell:'Kể 3 lần',pattern:'Đổi câu và số',ask:'Bạn hỏi',book:'Sổ câu sai',words:'Từ đã tra'};
+const PANE={tRun:'talk',tPrep:'talk',tDone:'talk',tReplay:'talk',tRedo:'talk',tFast:'fast',tBurst:'burst',tRetell:'retell',tPattern:'pattern',tAsk:'ask',tRound:'round',tBook:'book',tWords:'words'};
+const NAME={talk:'Hội thoại',fast:'Hỏi nhanh đáp nhanh',burst:'Bật câu',retell:'Kể 3 lần',pattern:'Đổi câu và số',ask:'Bạn hỏi',round:'Nói vòng',book:'Sổ câu sai',words:'Từ đã tra'};
 /* One second of practice for every second in which the app listens, speaks or gets the next line. */
 let typed=0;$('talk').addEventListener('input',()=>typed=Date.now());   // answering by typing is practice too
 let left=0,kind='',seen=0,drawn=0;   // drawn: the day of the list on the first screen
@@ -54,9 +54,9 @@ const mins=s=>s<60?(s?'dưới 1 phút':'0 phút'):Math.round(s/60)+' phút',run
    backlog, so it never keeps the learner from talking. It does not also count as the reflex exercise of the day. */
 let again=null;   // the conversation to play again, read from the database after the list was drawn
 function plan(){
-  const t=today(),d=days()[t]||{},did=k=>(d[k]||0)>=MIN_DAY,tool=id=>X.tools.find(x=>x.id===id),out=[],hist=readHist(LS.get('studio:talkhist',{})),redone=readRedo(LS.get('studio:talkredo',{}));
-  const due=[['book',X.bookDue?X.bookDue():0,()=>X.openBook()],...['words','pattern','burst'].map(tool).filter(Boolean).map(x=>[x.id,x.count(),x.open])].filter(x=>x[1]>0),text=l=>l.map(x=>`${NAME[x[0]]}: ${x[1]}`).join(' · ');
-  const kinds=['burst','fast','pattern','ask','retell'].filter(k=>tool(k)&&!(k==='fast'&&T.off)),free=rev=>kinds.filter(k=>!rev.includes(k));let p=readPlan(LS.get('studio:talkplan',null),t);
+  const t=today(),d=days()[t]||{},did=k=>(d[k]||0)>=MIN_DAY,tool=id=>X.tools.find(x=>x.id===id),can=k=>k==='fast'?!T.off:k!=='round'||!T.off&&T.engine!=='ollama',out=[],hist=readHist(LS.get('studio:talkhist',{})),redone=readRedo(LS.get('studio:talkredo',{}));
+  const due=[['book',X.bookDue?X.bookDue():0,()=>X.openBook()],...['words','pattern','burst','round'].map(tool).filter(x=>x&&can(x.id)).map(x=>[x.id,x.count(),x.open])].filter(x=>x[1]>0),text=l=>l.map(x=>`${NAME[x[0]]}: ${x[1]}`).join(' · ');
+  const kinds=['burst','fast','pattern','ask','round','retell'].filter(k=>tool(k)&&can(k)),free=rev=>kinds.filter(k=>!rev.includes(k));let p=readPlan(LS.get('studio:talkplan',null),t);
   if(!p||!kinds.includes(p.k)){const rev=p?p.rev:due.map(x=>x[0]).filter(k=>!did(k)),k=nextReflex(free(rev),days(),t);p={k,rev};if(k)LS.set('studio:talkplan',{day:t,k,rev})}
   const todo=due.filter(x=>!did(x[0]));
   if(todo.length)out.push({done:false,label:'Ôn lại phần đến hạn',sub:text(todo),open:todo[0][2]});

@@ -63,3 +63,6 @@ body.talk #libBox,body.talk .screen,body.talk .desk,body.talk .side{display:none
 .ak-n{min-height:48px;line-height:1.5;overflow-wrap:anywhere}.ak-n p{margin:4px 0}.ak-q>div,.ak-q fieldset{border:0;border-bottom:1px solid var(--ln);margin:0;padding:10px 0;min-width:0}.ak-q .tst,.ak-q>.row{border:0}.ak-q p{margin:0 0 6px;font-weight:600}
 .ak-o{display:flex;flex-wrap:wrap;gap:4px 18px}.ak-o label{display:flex;gap:8px;align-items:center;min-height:36px}#talk .ak-o input{flex:none;width:18px;height:18px;min-height:0;margin:0}.ak-i{display:flex;gap:8px;align-items:center;max-width:260px}
 #tAsk .card span{display:block;font-size:14px;color:var(--mut)}.ak-m{font-weight:600}.ak-m b{color:light-dark(#b83a00,#ff7a45)}.ak-ok{color:var(--ok)}.ak-bad{color:var(--warn)}
+/* Nói vòng (talk-round.js) */
+.rn-w{margin:10px 0 2px}.rn-n{margin:0 0 6px}.rn-n:empty{display:none}.rn-l{line-height:1.5;overflow-wrap:anywhere}.rn-l p{margin:4px 0}.rn-m{margin:0;line-height:1.5}.rn-ok{color:var(--ok)}.rn-bad{color:var(--warn)}.rn-l b,.rn-f b{color:light-dark(#b83a00,#ff7a45)}.rn-f{display:block}
+.rn-h{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 16px;line-height:1.45}

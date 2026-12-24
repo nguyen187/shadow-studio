@@ -16,7 +16,7 @@ const T=X.T={sc:null,msgs:[],turns:[],done:[],touched:[],tok:0,run:0,state:'',ov
 /* ---------- server ---------- */
 const tPost=(messages,extra,signal)=>fetch('/api/talk',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,...extra}),signal});
 async function tBad(r){throw new Error((await r.json().catch(()=>({}))).error||'server '+r.status)}
-const tAsk=X.ask=async(messages,extra)=>{const r=await tPost(messages,extra);if(!r.ok)await tBad(r);const j=await r.json();if(j.error)throw new Error(j.error);T.engine=j.engine;return j.text};
+const tAsk=X.ask=async(messages,extra,signal)=>{const r=await tPost(messages,extra,signal);if(!r.ok)await tBad(r);const j=await r.json();if(j.error)throw new Error(j.error);T.engine=j.engine;return j.text};
 /* Who answers now. After one failure Claude may be back, which T.engine only learns from the next answer: ask before saying that something needs Claude. */
 X.engine=async()=>{try{const j=await(await fetch('/api/talk')).json();if(j.engine)T.engine=j.engine}catch(e){}return T.engine};
 /* Streams a reply: add(piece) for every piece. A server without streaming answers in one piece. */
@@ -40,10 +40,10 @@ async function tCheck(){
     :j.error==='no-model'?'Ollama chưa có model. Chạy “ollama pull gemma3:4b” rồi tải lại trang.':'Không mở được Ollama. Chạy “ollama serve” rồi tải lại trang.';
   w.textContent+=' Bật câu, Đổi câu và số, Bạn hỏi và Kể 3 lần không cần máy trò chuyện nên vẫn luyện được.';tOff(true)}
 /* Without a model the list of today offers only what works. */
-function tOff(x){if(!!T.off===x)return;T.off=x;if(X.onPick&&!$('tPick').hidden)X.onPick()}
+function tOff(x){const small=T.engine==='ollama';if(!!T.off===x&&!!T.small===small)return;T.off=x;T.small=small;if(X.onPick&&!$('tPick').hidden)X.onPick()}
 
 /* ---------- screens ---------- */
-const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat','tPattern','tAsk'];
+const PANES=X.panes=['tPick','tPrep','tRun','tDone','tBook','tMine','tMicro','tFast','tReplay','tBurst','tRetell','tStat','tPattern','tAsk','tRound'];
 const tShow=X.show=id=>{for(const p of PANES)if($(p))$(p).hidden=p!==id;const f=$(id).querySelector('h2,[data-focus]');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}
   if($('talk').getBoundingClientRect().top<0)$('talk').scrollIntoView({block:'start'})};
 /* Leaving in the middle: a sentence that has no answer yet goes back into the box, with its reaction time (T.retry). */
@@ -126,7 +126,7 @@ const tCal=()=>{const c=LS.get('studio:talkmic',null),t=rec.stream&&rec.stream.g
 /* Listens for one turn, until a silence once words were heard (endWait decides how long) or T.hear.finish().
    live(words, ms, loud, left): left runs from 1 to 0 while the turn is about to end. done(words, reaction, fluency, raw). */
 const TAIL=170;   // ms. Every voice of the Mac ends with about 0.2 s of silence, and the browser reports the end after it (measured with 6 voices, 2 speeds): the learner heard the end earlier. Not for a time at which something appeared on the screen: T.ended is the end of the last voice
-const tHear=X.hear=async(from,{live,done,fail,closing,voice,hold})=>{   // voice: keep the recording of this turn (talk-replay.js). hold: silence does not end it, only finish() (or 4 minutes)
+const tHear=X.hear=async(from,{live,done,fail,closing,voice,hold,slow})=>{   // slow: always the long silence, for several sentences in one turn. voice: keep the recording of this turn (talk-replay.js). hold: silence does not end it, only finish() (or 4 minutes)
   if(from&&from===T.ended){const v=enVoice();if(!v||v.localService!==false)from-=TAIL}
   const k=T.tok;if(!SR)return fail('Trình duyệt này không nhận dạng giọng nói. Gõ câu trả lời, hoặc mở bằng Safari/Chrome.');
   const ok=await getMic();if(k!==T.tok)return;
@@ -141,7 +141,7 @@ const tHear=X.hear=async(from,{live,done,fail,closing,voice,hold})=>{   // voice
     if(ended||now()-t0<350)return;shut();closing();T.noise=S.noise;const spokenTill=textAt;let sent=false;   // 350 ms: the second half of a double click
     const send=()=>{if(sent||k!==T.tok)return;sent=true;const h=heard(spokenTill);kill();done(h.said,h.react,h.fl,{t0,firstAt,textAt:spokenTill,onset:S.onset,raw,clip:h.clip})};
     if(sr){sr.onend=send;setTimeout(send,1200);try{sr.stop()}catch(e){send()}}else send()}};
-  const words=()=>{if(!text())return;textAt=now();wait=endWait(text());if(!firstAt){firstAt=textAt;S.words(textAt,count())}};
+  const words=()=>{if(!text())return;textAt=now();wait=slow?LONG:endWait(text());if(!firstAt){firstAt=textAt;S.words(textAt,count())}};
   const open=()=>{const r=sr=new SR();opened=now();r.lang='en-US';r.continuous=true;r.interimResults=true;
     r.onresult=e=>{if(r.dead)return;let x='';for(let i=0;i<e.results.length;i++)x+=e.results[i][0].transcript+' ';if(x.trim()!==cur.trim()){cur=x;if(!ended)words()}};
     r.onerror=e=>{if(r.dead||ended)return;const x=e.error;
@@ -279,13 +279,16 @@ async function tJudge(run,...turns){
 const TFIX=[["I'd like a table for two please","I'd like a table for two please"],["she don't like coffee","She doesn't like coffee."],["yes tomorrow is fine","yes tomorrow is fine"],["I work here since three year","I have worked here for three years."],["two nights from friday","two nights from friday"]];
 X.fixRules='You fix sentences spoken by a learner of English. They come from speech recognition, so ignore punctuation and capital letters. Short answers and fragments are normal in conversation. If the grammar and word choice are acceptable, return the same sentence. If there is a real mistake, return it corrected with the fewest changes and the same meaning.';
 X.fixWhy='Also give why: one short sentence in Vietnamese naming the mistake, or an empty string; vi: a natural Vietnamese translation of the corrected sentence; and type: the kind of the mistake, or of the first one if there are several: tense, article, plural, preposition, agreement, word order, missing word, word choice, verb form or other.';   // the kinds: TYPES in talk-better.js
-async function tFix(turn,el,run){
-  try{const cl=T.engine==='claude',F={temperature:0,careful:true,format:{type:'object',properties:{better:{type:'string'},...(cl?{why:{type:'string'},vi:{type:'string'},type:{type:'string'}}:{})},required:['better']}};
+/* The correction of turn.said, written into turn (better, why, vi, type). true: there was a real mistake. */
+const tBetter=X.fix=async turn=>{
+    const cl=T.engine==='claude',F={temperature:0,careful:true,format:{type:'object',properties:{better:{type:'string'},...(cl?{why:{type:'string'},vi:{type:'string'},type:{type:'string'}}:{})},required:['better']}};
     const j=JSON.parse(await tAsk([{role:'system',content:X.fixRules+' Never answer the sentence.'+(cl?' '+X.fixWhy:'')},
       ...TFIX.flatMap(([a,b])=>[{role:'user',content:a},{role:'assistant',content:JSON.stringify({better:b})}]),{role:'user',content:turn.said}],F));
     const by=T.engine==='claude';turn.checked=true;let b=String(j.better||'').trim();if(!by&&b&&!tSafe(turn.said,b))b='';   // the local model sometimes rewrites instead of correcting
-    const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)||turn.fl&&sameSound(b,turn.said)){if(run===T.run)tSave();return}
-    turn.better=b;turn.why=by?String(j.why||''):'';turn.vi=by?String(j.vi||''):'';turn.type=by&&X.bt?X.bt.type(j.type):'';   // the small local model explains grammar wrongly too often
+    const r=b?compare(b,turn.said):null;if(!r||(r.score===100&&!r.extra)||turn.fl&&sameSound(b,turn.said))return false;
+    turn.better=b;turn.why=by?String(j.why||''):'';turn.vi=by?String(j.vi||''):'';turn.type=by&&X.bt?X.bt.type(j.type):'';return true};   // the small local model explains grammar wrongly too often
+async function tFix(turn,el,run){
+  try{if(!await tBetter(turn)){if(run===T.run)tSave();return}
     if(X.keep)X.keep(turn,T.sc);
     if(run!==T.run)return;
     tShowFix(turn,el);tSave();tScroll()}catch(e){}}

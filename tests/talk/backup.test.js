@@ -54,3 +54,4 @@ test('browser names',()=>{
   assert.equal(L.browser('Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'),'Safari');
   assert.equal(L.browser('Mozilla/5.0 AppleWebKit/537.36 Chrome/140.0 Safari/537.36'),'Chrome');assert.equal(L.browser('x Chrome/140.0 Safari/537.36 Edg/140'),'Edge')});
 test('rounds of Bạn hỏi are kept and counted',()=>{assert.ok(L.kept('studio:talkask'));eq(L.sum({'studio:talkask':J({items:{gym:{n:2,at:1}},runs:[{at:1},{at:2}]})}),{drills:2})});
+test('rounds of Nói vòng are kept and counted, a chosen level alone is not practice',()=>{assert.ok(L.kept('studio:talkround'));eq(L.sum({'studio:talkround':J({items:{key:{box:0,due:null}},runs:[{at:1},{at:2}],lv:2})}),{drills:2});eq(L.sum({'studio:talkround':J({items:{},runs:[],lv:2,cat:''})}),{})});
