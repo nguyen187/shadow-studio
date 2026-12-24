@@ -9,7 +9,7 @@ const POS={n:'danh từ',v:'động từ',a:'tính từ',r:'phó từ','':''};
 const GLOSS=new Map(`
 order|/ˈɔːrdər/|v gọi (món), đặt (hàng);n đơn hàng, món đã gọi;n thứ tự
 recommend|/ˌrekəˈmend/|v gợi ý, giới thiệu (cái nên chọn);v khuyên
-suggest|/səˈdʒest/|v gợi ý, đề nghị
+suggest|/səɡˈdʒest/|v gợi ý, đề nghị
 bill|/bɪl/|n hoá đơn (số tiền phải trả);n tờ tiền giấy
 check|/tʃek/|v kiểm tra, xem lại;n hoá đơn ở quán ăn (Mỹ);n séc
 receipt|/rɪˈsiːt/|n biên lai, hoá đơn đã trả tiền
@@ -121,6 +121,8 @@ passport|/ˈpæspɔːrt/|n hộ chiếu
 purpose|/ˈpɜːrpəs/|n mục đích
 visit|/ˈvɪzɪt/|v đến thăm;n chuyến thăm
 claim|/kleɪm/|n nơi nhận hành lý (baggage claim);v nói là, cho là;v yêu cầu được nhận
+carousel|/ˌkærəˈsel/|n băng chuyền hành lý (sân bay);n vòng quay ngựa gỗ
+acetaminophen|/əˌsiːtəˈmɪnəfən/|n thuốc giảm đau, hạ sốt (tên khác: paracetamol)
 belt|/belt/|n băng chuyền;n thắt lưng
 ride|/raɪd/|n chuyến đi (xe);v đi, cưỡi (xe, ngựa)
 toll|/toʊl/|n phí cầu đường

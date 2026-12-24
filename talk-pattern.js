@@ -107,7 +107,7 @@ I'm afraid of dogs. [đổi thành: cô ấy] > She's afraid of dogs.
 She's good at math. [đổi thành: tôi] > I'm good at math.
 I'm hungry. [đổi thành: bọn trẻ] > The {kids|children} are hungry.
 = past | 1 | Quá khứ
-# pastr | hôm qua | Việc đã xong trong quá khứ: động từ thêm -ed, giống nhau với mọi người.
+# pastr | hôm qua | Việc đã xong trong quá khứ: phần lớn động từ thêm -ed, giống nhau với mọi chủ ngữ.
 She works late. > She worked late ~yesterday.
 I cook dinner. > I cooked dinner ~yesterday.
 He calls me. > He called me ~yesterday.
@@ -214,7 +214,7 @@ There's an elevator. > Is there an elevator?
 There are taxis outside. > Are there {any|} taxis outside?
 There's a gym in the hotel. > Is there a gym in the hotel?
 There was a meeting yesterday. > Was there a meeting yesterday?
-# theren | phủ định | Nói “không có”: There isn't với một thứ, There aren't với nhiều thứ.
+# theren | phủ định | Nói “không có”: There isn't với một thứ hoặc thứ không đếm được, There aren't với nhiều thứ.
 There's a problem. > There isn't {a|any} problem. / There's no problem.
 There's a train tonight. > There isn't a train tonight. / There's no train tonight. / There aren't any trains tonight. / There are no trains tonight.
 There are seats left. > There aren't any seats left. / There are no seats left.
@@ -299,7 +299,7 @@ He starts a new job. > He'll start a new job ~tomorrow. / He's {going to start|s
 I'll be late. [phủ định] > I won't be late.
 She'll come. > Will she come?
 They'll help us. [phủ định] > They won't help us.
-It'll take long. > Will it take long?
+It'll take a long time. > Will it take {a long time|long}?
 He'll agree. [phủ định] > He won't agree.
 You'll be there. > Will you be there?
 I'll forget. [phủ định] > I won't forget.
@@ -742,7 +742,7 @@ async function right(same,mine){
   if(r.kind==='hear')return later(1300);T.state='speak';const k=T.tok;await X.speak(model(c),X.level().rate);if(k===T.tok)later(700)}
 function wrong(){
   const r=R,c=r.c;c.best=c.best||model(c);record('wrong');const pat=r.kind==='pat',slip=!pat&&c.said&&teenSlip(c.k,c.v,c.said);
-  view({en:pat&&c.said?X.mark(c.best,c.said):esc(pat?c.best:c.model),info:`<p class="hint">${c.said?`Chưa đúng. ${c.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(c.said)}</span>`:'Chưa có câu trả lời.'}</p><p>${esc(slip?'Đuôi -teen (13 đến 19) đọc dài và nhấn vào teen; đuôi -ty (30, 40…) đọc ngắn và nhấn vào phần đầu.':c.rule)}</p>`,
+  view({en:pat&&c.said?X.mark(c.best,c.said):esc(pat?c.best:c.model),info:`<p class="hint">${c.said?`Chưa đúng. ${c.typed?'Bạn gõ':'Máy nghe'}: <span lang="en">${esc(c.said)}</span>`:'Chưa có câu trả lời.'}</p><p>${esc(slip?'Đuôi -teen (13 đến 19) đọc dài và thường nhấn vào teen; đuôi -ty (30, 40…) đọc ngắn và nhấn vào phần đầu.':c.rule)}</p>`,
     btns:[...(byKey()?[]:[['Tiếp <kbd>Space</kbd>','press','pri']]),...(r.kind==='hear'?[['🔊 Nghe lại','again']]:c.said?[[c.typed?'Tính là đúng':'Máy nghe nhầm, tôi nói đúng','mine']]:[])],form:byKey()});
   follow()}
 /* Says the right answer, then the learner says it too. Nothing is graded here. */

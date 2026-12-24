@@ -42,7 +42,7 @@ const ALSO={
   'I built a pipeline that…':['I built a pipeline to…'],"I'm looking for a role where…":["I'm looking for a position where…","I'm looking for a job where…"],
   'The problem was that…':['The problem was…'],'What I learned was…':['What I learned is…'],"What's the salary for this role?":["What's the salary for this position?"],
   'Can I have a few days to decide?':['Can I have a few days to think?','Can I have a few days to think about it?'],"Thank you, I'm really happy.":["Thank you, I'm very happy."],
-  'What do you do for fun?':['What do you do in your free time?'],'Do you want to grab lunch?':['Do you want to get lunch?','Do you want to have lunch?'],
+  'How do you like it so far?':['How are you finding it so far?'],'What do you do for fun?':['What do you do in your free time?'],'Do you want to grab lunch?':['Do you want to get lunch?','Do you want to have lunch?'],
   'Are you free on Saturday?':['Are you free Saturday?','Are you free this Saturday?'],"How about seven o'clock?":['How about seven?','How about 7 p.m.?'],
   'What do you do?':['What do you do for work?','What do you do for a living?'],'That sounds interesting.':['Sounds interesting.'],
   "I'm so sorry I'm late.":["I'm sorry I'm late.","I'm really sorry I'm late.","Sorry I'm late."],'I got stuck in traffic.':['I was stuck in traffic.'],"Dinner's on me.":['Dinners on me.'],

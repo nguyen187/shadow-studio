@@ -237,7 +237,7 @@ const RULES=[
   ['order',/^(?:is|are) (?:include|have|included (?:the |a |any )?\w)/,'Đặt is, are trước vật được hỏi: Is breakfast included?'],
   ['to',/\b(?:can|could|should|must|may) (?:i|you|we|it|they) to \w/,'Sau can, could, should là động từ, không có to.'],
   ['ing',/\b(?:can|could|should) (?:i|you|we|it|they) (?!bring\b|ring\b)\w{2,}ing\b/,'Sau can, could, should, động từ giữ nguyên, không thêm -ing.'],
-  ['count',/\bhow many (?:money|time (?:do|does|is|will)|experience|information)\b/,'Hỏi tiền là how much, hỏi thời gian là how long.'],
+  ['count',/\bhow many (?:money|time (?:do|does|is|will)|experience|information)\b/,'Với money, time, experience, information, dùng how much; hỏi mất bao lâu là how long.'],
   ['count',/\bhow much (?:people|persons|days|hours|minutes|students|rooms|bedrooms|pills|pages|classes|times|years|months)\b/,'Với thứ đếm được, dùng how many.'],
   ['have',/^(?!.*\bbeen\b)(?:has|have) (?:a|an|any|the|breakfast|lunch|parking|test|deposit|contract|warranty|yoga|showers?)\b/,'Hỏi “có … không” bằng Do you have…? hoặc Is there…?'],
   ['old',/\bhow (?:far|long|much|often) (?:is )?(?:cost|take|start|open|close|come|leave)\b|^(?:what time|when|where) (?:start|open|close|begin|leave|meet|finish)\b/,'Thiếu do, does và chủ ngữ: How much does it cost?']];
